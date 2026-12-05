@@ -182,11 +182,61 @@ def read_histograms(path, chromosomes, bin_size=DEFAULT_BIN_SIZE):
     return histograms
 
 
+def _chromosome_outline_path(chromosome):
+    """A display-only contour; genomic X positions remain unchanged."""
+    from matplotlib.path import Path as DrawingPath
+
+    length = chromosome.length / 1_000_000
+    radius = length * 0.012
+    bottom, middle, top = 0.25, 0.5, 0.75
+    neck_bottom, neck_top = 0.36, 0.64
+    kappa = 0.5522847498  # Cubic approximation to a quarter ellipse.
+    vertices, codes = [(radius, top)], [DrawingPath.MOVETO]
+
+    def line(x, y):
+        vertices.append((x, y))
+        codes.append(DrawingPath.LINETO)
+
+    def curve(*points):
+        vertices.extend(points)
+        codes.extend([DrawingPath.CURVE4] * 3)
+
+    waist = None
+    if chromosome.centromere is not None:
+        start, end = chromosome.centromere
+        left = max(radius, (start - 1) / 1_000_000)
+        right = min(length - radius, end / 1_000_000)
+        if left < right:
+            waist = left, (left + right) / 2, right, (right - left) / 4
+    if waist is not None:
+        left, center, right, shoulder = waist
+        line(left, top)
+        curve((left + shoulder, top), (center - shoulder, neck_top), (center, neck_top))
+        curve((center + shoulder, neck_top), (right - shoulder, top), (right, top))
+    line(length - radius, top)
+    curve((length - radius + kappa * radius, top),
+          (length, middle + kappa * (top - middle)), (length, middle))
+    curve((length, middle - kappa * (middle - bottom)),
+          (length - radius + kappa * radius, bottom), (length - radius, bottom))
+    if waist is not None:
+        line(right, bottom)
+        curve((right - shoulder, bottom), (center + shoulder, neck_bottom), (center, neck_bottom))
+        curve((center - shoulder, neck_bottom), (left + shoulder, bottom), (left, bottom))
+    line(radius, bottom)
+    curve((radius - kappa * radius, bottom),
+          (0, middle - kappa * (middle - bottom)), (0, middle))
+    curve((0, middle + kappa * (top - middle)),
+          (radius - kappa * radius, top), (radius, top))
+    vertices.append((radius, top))
+    codes.append(DrawingPath.CLOSEPOLY)
+    return DrawingPath(vertices, codes)
+
+
 def create_chromosome_figure(chromosome, bands, histogram, bin_size=DEFAULT_BIN_SIZE, dpi=200):
     """Return a headless Matplotlib figure with two aligned genomic tracks."""
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
-    from matplotlib.patches import Patch, Rectangle
+    from matplotlib.patches import Patch, PathPatch, Rectangle
     from matplotlib.ticker import MaxNLocator, ScalarFormatter
 
     figure = Figure(figsize=(13.5, 5.5), dpi=dpi, constrained_layout=True, facecolor="white")
@@ -197,19 +247,23 @@ def create_chromosome_figure(chromosome, bands, histogram, bin_size=DEFAULT_BIN_
     figure.suptitle("CENP-B motif distribution | %s | T2T / hs1" % chromosome.name,
                    fontsize=16, fontweight="bold", color="#22354a")
     ideogram.set_title("Chromosome cytobands", loc="left", fontsize=9, color="#526174", pad=10)
+    outline = PathPatch(_chromosome_outline_path(chromosome), transform=ideogram.transData,
+                        facecolor="none", edgecolor="#27384a", linewidth=0.8)
     if bands:
         for band in bands:
             patch = Rectangle((band.start / 1_000_000, 0.25), (band.end - band.start) / 1_000_000,
                               0.5, facecolor=CYTOBAND_COLORS[band.stain], edgecolor="#707070",
                               linewidth=0.25, hatch="///" if band.stain == "gvar" else None)
             ideogram.add_patch(patch)
+            patch.set_clip_path(outline)
     else:
-        ideogram.add_patch(Rectangle((0, 0.25), chromosome.length / 1_000_000, 0.5,
-                                    facecolor="#eeeeee", edgecolor="#707070", linewidth=0.5))
+        patch = Rectangle((0, 0.25), chromosome.length / 1_000_000, 0.5,
+                          facecolor="#eeeeee", edgecolor="#707070", linewidth=0.5)
+        ideogram.add_patch(patch)
+        patch.set_clip_path(outline)
         ideogram.text(0.5, 0.5, "Cytobands unavailable", transform=ideogram.transAxes,
                       ha="center", va="center", fontsize=9, color="#526174")
-    ideogram.add_patch(Rectangle((0, 0.25), chromosome.length / 1_000_000, 0.5,
-                                facecolor="none", edgecolor="#27384a", linewidth=0.8))
+    ideogram.add_patch(outline)
     legend = [Patch(facecolor=CYTOBAND_COLORS[key], edgecolor="#707070", label=label)
               for key, label in [("gneg", "gneg"), ("gpos75", "gpos (gray levels)"), ("acen", "acen")]]
     if any(band.stain == "stalk" for band in bands):
