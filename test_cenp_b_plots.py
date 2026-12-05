@@ -94,16 +94,18 @@ class PlotTests(unittest.TestCase):
 
     def test_combined_save_runs_after_all_singles_and_failure_preserves_them(self):
         chromosomes, bands, histograms = make_nuclear_plot_data()
-        for fail in (False, True):
-            with self.subTest(fail=fail), tempfile.TemporaryDirectory() as directory:
+        for fail_columns in (None, 2, 3):
+            with self.subTest(fail_columns=fail_columns), tempfile.TemporaryDirectory() as directory:
                 result, _ = make_fixture(Path(directory))
                 output = result / "CENP_B_Plots"
                 single = mock.Mock()
                 single.savefig.side_effect = lambda path, **kwargs: Path(path).write_bytes(b"single PNG")
 
-                def combined(*args):
+                def combined(*args, columns=2):
                     self.assertEqual(len(list(output.glob("chr*_CENP_B_distribution.png"))), 25)
-                    if fail:
+                    if columns == 3:
+                        self.assertTrue((output / plots.COMBINED_FILENAME).is_file())
+                    if columns == fail_columns:
                         raise RuntimeError("combined rendering failed")
                     figure = mock.Mock()
                     figure.savefig.side_effect = lambda path, **kwargs: Path(path).write_bytes(b"combined PNG")
@@ -115,16 +117,45 @@ class PlotTests(unittest.TestCase):
                         mock.patch.object(plots, "create_chromosome_figure", return_value=single), \
                         mock.patch.object(plots, "create_combined_chromosome_figure", side_effect=combined), \
                         contextlib.redirect_stdout(io.StringIO()):
-                    if fail:
+                    if fail_columns is not None:
                         with self.assertRaisesRegex(RuntimeError, "combined rendering failed"):
                             plots.plot_chromosome_histograms(result)
                     else:
                         paths = plots.plot_chromosome_histograms(result)
-                        self.assertEqual(len(paths), 26)
-                        self.assertEqual(paths[-1].name, plots.COMBINED_FILENAME)
+                        self.assertEqual(len(paths), 27)
+                        self.assertEqual(paths[-2].name, plots.COMBINED_FILENAME)
+                        self.assertEqual(paths[-1].name, plots.THREE_COLUMN_FILENAME)
                         self.assertEqual(paths[-1].read_bytes(), b"combined PNG")
                 self.assertEqual(len(list(output.glob("chr*_CENP_B_distribution.png"))), 25)
                 self.assertFalse(list(result.glob(".cenp_b_combined_*")))
+
+    def test_three_column_overview_preserves_two_column_data_and_styling(self):
+        data = make_nuclear_plot_data()
+        original = plots.create_combined_chromosome_figure(*data, dpi=30)
+        alternative = plots.create_combined_chromosome_figure(*data, dpi=30, columns=3)
+        try:
+            self.assertEqual(len(alternative.axes), 48)
+            self.assertEqual(len(alternative.legends), 1)
+            self.assertLess(alternative.get_figheight(), original.get_figheight())
+            for old, new in zip(original.axes, alternative.axes):
+                self.assertEqual(old.get_title(loc="left"), new.get_title(loc="left"))
+                self.assertEqual(old.get_xlim(), new.get_xlim())
+                self.assertEqual([patch.get_facecolor() for patch in old.patches],
+                                 [patch.get_facecolor() for patch in new.patches])
+                self.assertEqual([(text.get_text(), text.get_fontsize(), text.get_color()) for text in old.texts],
+                                 [(text.get_text(), text.get_fontsize(), text.get_color()) for text in new.texts])
+                self.assertEqual([label.get_fontsize() for label in old.get_xticklabels()],
+                                 [label.get_fontsize() for label in new.get_xticklabels()])
+            positions = [axis.get_position() for axis in alternative.axes[::2]]
+            for index in range(24):
+                self.assertAlmostEqual(positions[index].y0, positions[(index // 3) * 3].y0)
+                if index % 3:
+                    self.assertGreater(positions[index].x0, positions[index - 1].x0)
+            self.assertGreater(positions[0].y0, positions[3].y0)
+            self.assertLess(positions[0].width, original.axes[0].get_position().width)
+        finally:
+            original.clear()
+            alternative.clear()
 
     def test_histogram_boundaries_empty_bins_and_short_final_bin(self):
         with tempfile.TemporaryDirectory() as directory:

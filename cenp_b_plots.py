@@ -9,8 +9,8 @@ network access is needed. One site is assigned to a bin by its Start_Locus;
 strands are combined exactly as present in CENP_B_sites.csv. Empty bins are
 retained. Density is sites / actual bin length * 1,000,000, including the
 last, possibly shorter bin. Default bin size: 1,000,000 bp.
-After the individual PNGs, a two-column combined PNG is added if all 24
-nuclear chromosomes are present. chrM is excluded from that overview.
+After the individual PNGs, two- and three-column combined PNGs are added if
+all 24 nuclear chromosomes are present. chrM is excluded from both overviews.
 
 CSV coordinates are 1-based inclusive. Plot positions measure distance from
 the chromosome start: bins and UCSC cytobands use 0-based half-open intervals,
@@ -36,6 +36,7 @@ CYTOBAND_COLORS = {
 }
 NUCLEAR_CHROMOSOMES = tuple("chr%02d" % index for index in range(1, 23)) + ("chrX", "chrY")
 COMBINED_FILENAME = "CENP_B_all_nuclear_chromosomes.png"
+THREE_COLUMN_FILENAME = "CENP_B_all_nuclear_chromosomes_3_columns.png"
 
 
 @dataclass(frozen=True)
@@ -345,8 +346,9 @@ def _draw_chromosome_panel(ideogram, distribution, chromosome, bands, histogram,
                            ha="center", fontsize=12, color="#526174")
 
 
-def create_combined_chromosome_figure(chromosomes, bands, histograms, bin_size=DEFAULT_BIN_SIZE, dpi=200):
-    """Row-major nuclear pairs: chr01/chr02, chr03/chr04, ..., chrX/chrY."""
+def create_combined_chromosome_figure(chromosomes, bands, histograms, bin_size=DEFAULT_BIN_SIZE, dpi=200,
+                                      columns=2):
+    """Row-major nuclear chromosomes, with unchanged styling in either layout."""
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
     from matplotlib.lines import Line2D
@@ -354,15 +356,19 @@ def create_combined_chromosome_figure(chromosomes, bands, histograms, bin_size=D
 
     if not set(NUCLEAR_CHROMOSOMES).issubset(chromosomes):
         raise ValueError("All 24 nuclear chromosomes are required for the combined figure")
-    figure = Figure(figsize=(26, 40), dpi=dpi, facecolor="white")
+    if columns not in (2, 3):
+        raise ValueError("Combined figures support two or three columns")
+    rows = len(NUCLEAR_CHROMOSOMES) // columns
+    figure = Figure(figsize=(26, 40 if columns == 2 else 28), dpi=dpi, facecolor="white")
     FigureCanvasAgg(figure)
     figure.suptitle("CENP-B motif distribution | 24 nuclear chromosomes | T2T / hs1\n"
                    "Bin size: %s bp" % format(bin_size, ","), fontsize=26, fontweight="bold",
                    color="#22354a", y=0.992)
-    grid = figure.add_gridspec(12, 2, left=0.065, right=0.985, bottom=0.07, top=0.96,
+    grid = figure.add_gridspec(rows, columns, left=0.065, right=0.985, bottom=0.07,
+                               top=0.96 if columns == 2 else 0.945,
                                hspace=0.45, wspace=0.18)
     for index, name in enumerate(NUCLEAR_CHROMOSOMES):
-        panel = grid[index // 2, index % 2].subgridspec(2, 1, height_ratios=(0.7, 3), hspace=0.20)
+        panel = grid[index // columns, index % columns].subgridspec(2, 1, height_ratios=(0.7, 3), hspace=0.20)
         ideogram = figure.add_subplot(panel[0])
         distribution = figure.add_subplot(panel[1], sharex=ideogram)
         _draw_chromosome_panel(ideogram, distribution, chromosomes[name], bands[name],
@@ -410,18 +416,20 @@ def plot_chromosome_histograms(result_dir, cytobands_path=None, bin_size=DEFAULT
     print("Written %d chromosome plots: %s" % (len(paths), output_dir), flush=True)
     # Individual PNGs are committed first, so a combined-figure failure cannot lose them.
     if set(NUCLEAR_CHROMOSOMES).issubset(chromosomes):
-        print("Building combined figure for all 24 nuclear chromosomes...", flush=True)
-        with tempfile.TemporaryDirectory(prefix=".cenp_b_combined_", dir=result_dir) as temporary_dir:
-            figure = create_combined_chromosome_figure(chromosomes, bands, histograms, bin_size, dpi)
-            try:
-                staged = Path(temporary_dir) / COMBINED_FILENAME
-                figure.savefig(staged, format="png", dpi=dpi)
-            finally:
-                figure.clear()
-            combined_path = output_dir / COMBINED_FILENAME
-            os.replace(staged, combined_path)
-        paths.append(combined_path)
-        print("Written combined figure: %s" % combined_path, flush=True)
+        for columns, filename in ((2, COMBINED_FILENAME), (3, THREE_COLUMN_FILENAME)):
+            print("Building %d-column combined figure for all 24 nuclear chromosomes..." % columns, flush=True)
+            with tempfile.TemporaryDirectory(prefix=".cenp_b_combined_", dir=result_dir) as temporary_dir:
+                figure = create_combined_chromosome_figure(chromosomes, bands, histograms, bin_size, dpi,
+                                                           columns=columns)
+                try:
+                    staged = Path(temporary_dir) / filename
+                    figure.savefig(staged, format="png", dpi=dpi)
+                finally:
+                    figure.clear()
+                combined_path = output_dir / filename
+                os.replace(staged, combined_path)
+            paths.append(combined_path)
+            print("Written combined figure: %s" % combined_path, flush=True)
     else:
         print("Combined figure skipped: all 24 nuclear chromosomes are required.", flush=True)
     return paths
