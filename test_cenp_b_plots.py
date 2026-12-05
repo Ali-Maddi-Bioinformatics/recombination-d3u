@@ -34,7 +34,98 @@ def make_fixture(root):
     return result, details
 
 
+def make_nuclear_plot_data():
+    chromosomes, bands, histograms = {}, {}, {}
+    stains = ["gneg", "gpos25", "gpos50", "gpos75", "gpos100", "gvar", "stalk"]
+    for index, name in enumerate(plots.NUCLEAR_CHROMOSOMES):
+        length = 120_000_000 - index * 2_000_000
+        start = int(length * 0.4) // 1_000_000 * 1_000_000
+        end = start + 8_000_000
+        edges = list(range(0, length + 1, 1_000_000))
+        counts = [(position + index) % 4 for position in range(len(edges) - 1)]
+        peak = start // 1_000_000
+        counts[peak:peak + 5] = [20, 90, 180, 90, 20]
+        chromosomes[name] = plots.Chromosome(name, length, sum(counts), (start + 1, end))
+        boundaries = sorted({0, length, start, (start + end) // 2, end,
+                             *range(0, length, 5_000_000)})
+        bands[name] = [plots.Cytoband(left, right, "band%d" % j,
+                                      "acen" if start <= left < end else stains[j % len(stains)])
+                       for j, (left, right) in enumerate(zip(boundaries, boundaries[1:]))]
+        histograms[name] = plots.Histogram(edges, counts, counts.copy())
+    chromosomes["chrM"] = plots.Chromosome("chrM", 20, 0, None)
+    bands["chrM"] = []
+    histograms["chrM"] = plots.Histogram([0, 20], [0], [0])
+    return chromosomes, bands, histograms
+
+
 class PlotTests(unittest.TestCase):
+    def test_combined_layout_uses_24_panels_and_one_shared_legend(self):
+        chromosomes, bands, histograms = make_nuclear_plot_data()
+        figure = plots.create_combined_chromosome_figure(chromosomes, bands, histograms, dpi=30)
+        try:
+            self.assertEqual(len(figure.axes), 48)
+            self.assertEqual(len(figure.legends), 1)
+            self.assertEqual([axis.get_title(loc="left") for axis in figure.axes[::2]],
+                             list(plots.NUCLEAR_CHROMOSOMES))
+            self.assertEqual([text.get_text() for text in figure.legends[0].get_texts()],
+                             list(plots.CYTOBAND_COLORS) + ["acen start", "acen end"])
+            for index, name in enumerate(plots.NUCLEAR_CHROMOSOMES):
+                ideogram, histogram = figure.axes[index * 2:index * 2 + 2]
+                self.assertEqual(ideogram.get_xlim(), histogram.get_xlim())
+                self.assertEqual([bar.get_height() for bar in histogram.patches[:-1]],
+                                 histograms[name].density_per_mb)
+                self.assertIsNone(ideogram.get_legend())
+                start, end = chromosomes[name].centromere
+                self.assertIsNone(histogram.get_legend())
+                information = next(text for text in histogram.texts if text.get_gid() == "chromosome_summary")
+                self.assertEqual(information.get_text(),
+                                 "Number of sites: %s\nChromosome length: %.3f Mb\nCentromere start locus: %.3f Mb\nCentromere end locus: %.3f Mb" %
+                                 (format(chromosomes[name].total_sites, ","), chromosomes[name].length / 1_000_000,
+                                  (start - 1) / 1_000_000, end / 1_000_000))
+                self.assertEqual(information.get_color(), "black")
+                self.assertGreaterEqual(information.get_fontsize(), 15)
+                self.assertEqual(histogram.get_title(loc="left"), "")
+                self.assertGreaterEqual(histogram.get_xticklabels()[0].get_fontsize(), 17)
+            self.assertLess(figure.axes[0].get_position().x0, figure.axes[2].get_position().x0)
+            self.assertAlmostEqual(figure.axes[0].get_position().y0, figure.axes[2].get_position().y0)
+            self.assertGreater(figure.axes[0].get_position().y0, figure.axes[4].get_position().y0)
+        finally:
+            figure.clear()
+
+    def test_combined_save_runs_after_all_singles_and_failure_preserves_them(self):
+        chromosomes, bands, histograms = make_nuclear_plot_data()
+        for fail in (False, True):
+            with self.subTest(fail=fail), tempfile.TemporaryDirectory() as directory:
+                result, _ = make_fixture(Path(directory))
+                output = result / "CENP_B_Plots"
+                single = mock.Mock()
+                single.savefig.side_effect = lambda path, **kwargs: Path(path).write_bytes(b"single PNG")
+
+                def combined(*args):
+                    self.assertEqual(len(list(output.glob("chr*_CENP_B_distribution.png"))), 25)
+                    if fail:
+                        raise RuntimeError("combined rendering failed")
+                    figure = mock.Mock()
+                    figure.savefig.side_effect = lambda path, **kwargs: Path(path).write_bytes(b"combined PNG")
+                    return figure
+
+                with mock.patch.object(plots, "read_chromosomes", return_value=chromosomes), \
+                        mock.patch.object(plots, "read_cytobands", return_value=bands), \
+                        mock.patch.object(plots, "read_histograms", return_value=histograms), \
+                        mock.patch.object(plots, "create_chromosome_figure", return_value=single), \
+                        mock.patch.object(plots, "create_combined_chromosome_figure", side_effect=combined), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    if fail:
+                        with self.assertRaisesRegex(RuntimeError, "combined rendering failed"):
+                            plots.plot_chromosome_histograms(result)
+                    else:
+                        paths = plots.plot_chromosome_histograms(result)
+                        self.assertEqual(len(paths), 26)
+                        self.assertEqual(paths[-1].name, plots.COMBINED_FILENAME)
+                        self.assertEqual(paths[-1].read_bytes(), b"combined PNG")
+                self.assertEqual(len(list(output.glob("chr*_CENP_B_distribution.png"))), 25)
+                self.assertFalse(list(result.glob(".cenp_b_combined_*")))
+
     def test_histogram_boundaries_empty_bins_and_short_final_bin(self):
         with tempfile.TemporaryDirectory() as directory:
             _, details = make_fixture(Path(directory))
