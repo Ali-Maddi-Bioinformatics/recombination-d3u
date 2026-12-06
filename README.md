@@ -1,0 +1,435 @@
+# Genome-wide D3U Colony, Density, and Peak Analysis
+
+## Overview
+
+This repository contains Python source code for detecting short dinucleotide repeat structures in human chromosome sequences, grouping nearby repeat occurrences into **colonies**, generating chromosome-wide density plots, and testing local density peaks for statistical enrichment.
+
+The associated research proposes that minimal repeat structures may mark or participate in recurrent unequal crossover and recombination. The software itself detects sequence patterns and enriched repeat-rich regions; it does **not** directly observe meiotic crossover events or experimentally establish a molecular recombination mechanism.
+
+## Scientific background
+
+A **D2U** is two consecutive copies of a dinucleotide motif, such as `ATAT`, `CGCG`, or `GTGT`. A **D3U** is three consecutive copies, such as `ATATAT`, `CGCGCG`, or `GTGTGT`. D3Us provide short, precisely localizable genomic signals for investigating the distribution and clustering of minimal repeats.
+
+The proposed model interprets some D3Us and longer related structures as possible products or markers of recurrent unequal recombination involving shorter repeat units. In this interpretation, a **colony** is a local cluster of nearby D3Us, and colony size is the number of D3U members rather than only the physical span of the interval.
+
+In the published GRCh38.p14 analysis, approximately four million AT/TA D3Us and approximately 100,000 CG/GC D3Us were reported. Most occurred in colonies, with marked differences between AT/TA-rich and CG/GC-rich genomic distributions. These observations provide biological context; they are not hard-coded validation targets, and not every published comparative or annotation analysis is implemented here.
+
+## Repeat signal families
+
+The active batch workflow in `main.py` analyzes six orientation-paired D3U signals:
+
+| Signal family | Constituent D3Us |
+|---|---|
+| `(AC)3-(CA)3` | `ACACAC` and `CACACA` |
+| `(AG)3-(GA)3` | `AGAGAG` and `GAGAGA` |
+| `(AT)3-(TA)3` | `ATATAT` and `TATATA` |
+| `(CG)3-(GC)3` | `CGCGCG` and `GCGCGC` |
+| `(CT)3-(TC)3` | `CTCTCT` and `TCTCTC` |
+| `(GT)3-(TG)3` | `GTGTGT` and `TGTGTG` |
+
+Individual orientations are extracted separately. `colonies.py` then creates both individual-motif datasets and merged orientation-pair datasets.
+
+## Repository contents
+
+| File | Purpose | Interface |
+|---|---|---|
+| `main.py` | Current post-processing driver: creates a six-panel Circos batch and runs statistical analysis for a fixed result set. | CLI with two positional arguments |
+| `colonies.py` | Reads chromosome sequences, detects configured repeats, calculates inter-repeat distances, assigns colony identifiers, and writes motif-specific and integrated tables. | Import and call `process()` |
+| `circos_plot.py` | Calculates 1 Mb D3U density and creates per-signal and six-panel Circos plots. | Imported by `main.py` |
+| `statistics_analysis.py` | Builds complete bins, identifies chromosome-level density peaks, performs local Poisson and empirical tests, applies Benjamini-Hochberg correction, and annotates peaks. | Import and call `analyze()` |
+| `utilities.py` | FASTA-like sequence parsing, repeat-pattern parsing, and chromosome-name normalization. | Library module |
+| `column-eliminator.py` | Streaming utility that removes selected columns from a large CSV and verifies the result against the original. | `argparse` CLI |
+
+Synthetic CENP-B tests are included in `test_cenp_b_analysis.py` and `test_cenp_b_plots.py`. No package metadata, dependency lockfile, citation metadata file, or license file is currently included.
+
+## Analysis workflows
+
+### 1. Repeat extraction and colony construction
+
+```text
+Chromosome FASTA-like files + repeat-pattern file
+    -> utilities.read_chromosomes / utilities.read_patterns
+    -> colonies.process
+    -> per-chromosome STR maps
+    -> individual and orientation-paired colony assignments
+    -> chromosome summaries, integrated D3U maps, and a pickle data structure
+```
+
+`colonies.process()`:
+
+1. loads every regular file directly inside the genome folder and concatenates sequence lines under each `>` header;
+2. expands expressions such as `(AT)3` to `ATATAT`;
+3. searches each chromosome sequence case-insensitively with `re.finditer`;
+4. writes one occurrence table per parsed chromosome record;
+5. separates occurrences by individual motif;
+6. merges each motif with its reversed orientation, for example `(AT)3-(TA)3`;
+7. sorts occurrences by coordinate and starts a new colony when `Distance_to_next > 500`;
+8. writes per-chromosome, integrated, and colony-count tables.
+
+The extractor holds chromosome sequences, occurrence lists, and pandas DataFrames in memory. It is not a streaming genome scanner.
+
+### 2. Circos density visualization
+
+```text
+Integrated orientation-pair D3U maps + chromosome sizes + cytobands
+    -> 1 Mb D3U counts and densities
+    -> one 600 dpi PNG/JPG Circos plot per signal family
+    -> one 3 x 2 A4 composite panel
+```
+
+The active Circos track shows raw D3U density per 1 Mb. Colony-density and enrichment tracks exist in the source but are commented out. If `Human_Cytobands.tsv` is absent, the current script raises an error; the former automatic hg38 fallback is commented out.
+
+### 3. Binned peak and significance analysis
+
+```text
+Integrated orientation-pair D3U maps + chromosome sizes + optional cytobands
+    -> complete non-overlapping genomic bins, including zero-count bins
+    -> D3U and colony densities
+    -> highest-density bin per chromosome, pair, and signal type
+    -> local Poisson and empirical one-sided tests
+    -> global and signal-stratified Benjamini-Hochberg q-values
+    -> chromosome summaries, peak tables, and significant-Poisson subset
+```
+
+The configuration passed by `main.py` is:
+
+| Parameter | Value |
+|---|---:|
+| Bin size | 1,000,000 bp |
+| Bins | Non-overlapping; final bin truncated to chromosome length |
+| Local background | Up to 15 bins on each side, excluding the peak |
+| Minimum colony membership for colony-density analysis | 3 D3Us |
+| Terminal-region radius | 1,000,000 bp |
+| Pericentromeric radius | 2,500,000 bp |
+| Significance threshold | `Poisson_Local_Q_Global_BH <= 0.05` |
+| Mitochondrial chromosome | Excluded by default |
+
+The defaults inside `statistics_analysis.analyze()` differ from the `main.py` call: the function defaults are 5 local background bins and a 5,000,000 bp pericentromeric radius.
+
+## Requirements
+
+The exact Python version is not declared. A current Python 3 environment and the following packages are required by repository imports:
+
+- `pandas`
+- `numpy`
+- `tqdm`
+- `matplotlib`
+- `pycirclize`
+- `Pillow`
+- `scipy` (optional; used for the Poisson survival function when available)
+
+An unpinned environment can be created with:
+
+```bash
+python -m venv .venv
+python -m pip install pandas numpy tqdm matplotlib pycirclize Pillow scipy
+```
+
+Activate the environment using the command appropriate for the operating system. Because versions are not pinned, exact numerical and plotting reproducibility across future package releases is not guaranteed.
+
+## Input data
+
+### Chromosome sequence folder
+
+`colonies.process()` expects a directory whose immediate regular files contain FASTA-like records:
+
+```text
+>chr1
+NNNNACACACNNNN...
+```
+
+Parser assumptions:
+
+- blank lines are ignored;
+- sequence lines are concatenated in memory;
+- no filename-extension filter is applied, so every regular file in the folder is parsed;
+- each usable sequence must follow a non-empty `>` header;
+- downstream extraction assumes a chromosome identifier containing `chr` and derives the name from text before the first underscore;
+- Ensembl links and plotting conventions are human-genome-specific.
+
+The published study used the human **GRCh38.p14** reference genome. Reference sequence files are not tracked in this repository.
+
+### Repeat-pattern file
+
+The pattern file is plain text with one repeat expression per line and no header:
+
+```text
+(AT)3
+(TA)3
+(CG)3
+(GC)3
+```
+
+The parser accepts `(<core>)<integer repeat count>`, converts it to uppercase, and expands the core in memory. Blank lines are not accepted as patterns.
+
+### Genome details required for post-processing
+
+Every analyzed result set must contain `Genome_Details/Human_Genome_Chromosomes_length.csv` with at least:
+
+| Column | Meaning |
+|---|---|
+| `Chromosome` | Chromosome identifier |
+| `Size` | Chromosome length in base pairs |
+
+`Genome_Details/Human_Cytobands.tsv` is optional for statistical analysis but required for centromere-aware annotation and current Circos plotting. It is a five-column tab-separated cytoband table in chromosome/start/end/band/stain order. Header rows are tolerated by the statistical loader because non-numeric coordinate rows are discarded. Supply cytobands compatible with the selected assembly.
+
+For each requested signal family, plotting and statistics expect:
+
+```text
+Colonies_members/Human_Integrated_D3Us_<signal-family>_Map_Result.csv
+```
+
+The statistical loader requires `Chromosome_Name`, `Start_Locus`, `End_Locus`, `Core`, `Colony_Index`, `Colony_Member_Count`, and `Colony_Type`.
+
+## Coordinate and matching conventions
+
+These implementation details are important when comparing generated coordinates with external annotations:
+
+- `Start_Locus` is written as `match.start() + 1`.
+- `End_Locus` is written as `match.end() + 1`, although Python's `match.end()` is already the zero-based exclusive boundary. The stored end is therefore one nucleotide beyond the conventional 1-based inclusive endpoint.
+- Generated Ensembl URLs use the same start and end expressions.
+- Statistical bins use 1-based inclusive `Bin_Start` and `Bin_End`.
+- Statistical bin assignment uses `(midpoint - 1) // bin_size`.
+- Circos bin assignment uses `midpoint // bin_size`; an event exactly on a 1 Mb boundary can therefore be assigned differently by the plotting and statistical modules.
+
+The extractor calls `re.finditer` once per expanded motif. Python regex matches are non-overlapping within a scan of the same motif. Separate scans of different orientations can recover offset matches belonging to different motif patterns, but the current implementation is not a strict nucleotide-by-nucleotide overlapping scanner for repeated matches of the same pattern.
+
+## Colony definition in the code
+
+After sorting a motif or orientation-pair dataset by `Start_Locus`, the code calculates:
+
+```text
+Distance_to_next = next Start_Locus - current End_Locus
+```
+
+A new colony begins only when `Distance_to_next > 500`; distances of 500 bp or less remain in the same colony. All occurrences, including singletons and two-member groups, receive a colony identifier. Plotting and statistical colony-density analyses subsequently retain colonies with at least three D3Us.
+
+This implementation should be distinguished from prose descriptions of the published criterion as "less than 500 bp," particularly because the stored `End_Locus` convention also changes the calculated gap by one base.
+
+## Running the analysis
+
+### Current `main.py` post-processing workflow
+
+The actual command-line interface accepts exactly two positional arguments:
+
+```text
+python main.py <genome_folder_address> <patterns_file_address>
+```
+
+The usage string printed by the code refers to `ColonyDetection.py`, but that file is not present; the executable is `main.py`.
+
+The active path in `main.py` does **not** run genome extraction because the call to `colonies.process()` is commented out. Instead, it:
+
+1. creates six Circos plots and the composite panel;
+2. analyzes the same six signal families statistically;
+3. prints the returned output paths.
+
+Both `main.py` and `circos_plot.py` currently hard-code:
+
+```text
+Results_Set_2026_11_01_23_42_29
+```
+
+That result set, its integrated D3U maps, and its genome-details files must already exist below the supplied genome folder. The second positional pattern-file argument remains mandatory but is not used by the active plotting/statistical path.
+
+### Repeat extraction API
+
+There is no dedicated extraction CLI. The callable interface is:
+
+```python
+from colonies import process
+
+pickle_path = process(
+    genome_folder_address="path/to/chromosome_folder",
+    primary_patterns_file_address="path/to/patterns.txt",
+)
+print(pickle_path)
+```
+
+`process()` creates a timestamped `Results_Set_YYYY_MM_DD_HH_MM_SS` directory. It creates `Genome_Details` but does not populate the mandatory chromosome-size CSV. Before plotting or statistical analysis, provide that file and ensure that the selected result-set name is used consistently by the caller and `circos_plot.py`.
+
+### Statistical-analysis API
+
+The analysis can be called independently after integrated maps and genome details exist:
+
+```python
+from statistics_analysis import analyze
+
+outputs = analyze(
+    genome_folder_address="path/to/chromosome_folder",
+    result_set_name="Results_Set_YYYY_MM_DD_HH_MM_SS",
+    bin_size=1_000_000,
+    local_radius_bins=15,
+    min_colony_members=3,
+    telomere_radius_bp=1_000_000,
+    pericentromere_radius_bp=2_500_000,
+    alpha=0.05,
+)
+print(outputs)
+```
+
+If `result_set_name=None`, `analyze()` selects the most recently modified `Results_Set_*` directory. This automatic selection is not used by the current `main.py` call.
+
+### Large-CSV column-removal utility
+
+`column-eliminator.py` accepts a headered CSV and one or more **1-based** column numbers:
+
+```text
+python column-eliminator.py <csv_file> <column_numbers...> [--encoding utf-8-sig] [--overwrite]
+```
+
+Column numbers may be space-separated, comma-separated, or mixed. The utility:
+
+1. streams the input once to read its header and count rows;
+2. streams it again to a temporary output while removing selected columns;
+3. streams the original and temporary files together to verify the header, row count, row order, remaining column order, and every remaining value;
+4. renames the verified temporary file to `<original_stem>_final.csv`.
+
+It rejects headerless or empty CSVs, malformed row widths, invalid columns, removal of every column, and overwrite of an existing final file unless `--overwrite` is supplied. Unlike the genome analysis, this utility does not load the full table into memory.
+
+## Output structure
+
+`colonies.process()` creates:
+
+```text
+<genome-folder>/Results/Results_Set_<timestamp>/
+|-- STRs_Map/
+|-- Colonies/
+|-- Colonies_members/
+|-- Data_Structures/
+|-- Genome_Details/
+|-- Circos_Plots/          # created later by circos_plot.py
+`-- Statistics_Analysis/  # created later by statistics_analysis.py
+```
+
+### Extraction and colony outputs
+
+| Output | Description |
+|---|---|
+| `STRs_Map/<parsed-record-name>.csv` | All detected configured motifs for one chromosome record |
+| `Colonies_members/<chromosome>_D3Us_<motif>.csv` | Individual-orientation D3Us with colony assignments |
+| `Colonies_members/Human_<chromosome>_D3Us_<pair>_Map_Result.csv` | Per-chromosome merged orientation pair |
+| `Colonies_members/Human_Integrated_D3Us_<signal>_Map_Result.csv` | Genome-wide integrated individual or paired signal |
+| `Colonies/Human_<signal>_Colonies_Map_Result.csv` | Counts of `C(n)` colony sizes by chromosome |
+| `Data_Structures/total_colonies_data_results.pkl` | Pickled nested Python result structure |
+
+Occurrence tables include `Core`, `Repeat`, `STR`, `Sequence`, `Start_Locus`, `End_Locus`, `Chromosome_Name`, `Link_to_Location`, `Distance_from_previous`, `Distance_to_next`, `Colony_Index`, `Colony_Member_Count`, and `Colony_Type`.
+
+### Circos outputs
+
+For each of the six signal families, `circos_plot.py` writes timestamped 600 dpi PNG and JPG files:
+
+```text
+Circos_Plots/genome_density_<timestamp>_<safe-signal-name>.png
+Circos_Plots/genome_density_<timestamp>_<safe-signal-name>.jpg
+Circos_Plots/genome_density_<timestamp>_total.png
+Circos_Plots/genome_density_<timestamp>_total.jpg
+```
+
+The script also calls `plt.show()` for each figure, so a graphical Matplotlib backend may be required unless the code is adapted for headless execution.
+
+### Statistical outputs
+
+| Output | Description |
+|---|---|
+| `All_Pairs_Complete_1Mb_Bin_Counts.csv` | Complete bin table for all pairs, including zero-count bins |
+| `Per_Pair_Bin_Tables/Complete_1Mb_Bin_Counts_<safe-pair>.csv` | The same bin-level data separated by signal family |
+| `Pair_Summary.csv` | Total counts, mean/median densities, and genome-wide maximum bins for each pair |
+| `Per_Chromosome_Peak_Statistics.csv` | Highest-density D3U and colony bin for every pair and chromosome, with enrichment, significance, and regional annotation |
+| `Significant_Peaks_Poisson_FDR_0_05.csv` | Rows whose global Poisson BH q-value is at most 0.05 |
+| `README_Statistics_Analysis.txt` | Run parameters and a short description of statistical outputs |
+
+## Important statistical columns
+
+| Column | Interpretation |
+|---|---|
+| `D3U_Count`, `Colony_Count` | Number of D3Us or qualifying colonies assigned to a bin |
+| `D3U_Density_Per_Mb`, `Colony_Density_Per_Mb` | Count normalized by actual bin length, including the truncated terminal bin |
+| `Observed_Count` | Count in the highest-density bin for one chromosome, pair, and signal type |
+| `Expected_Count_Local_Lambda` | Poisson expectation estimated from total count and sequence length in neighboring background bins |
+| `Poisson_Local_One_Sided_P` | Model-based upper-tail probability `P(X >= observed)` under the local Poisson expectation |
+| `Empirical_Local_One_Sided_P` | `(1 + number of background-bin densities >= peak density) / (1 + number of background bins)` |
+| `Poisson_Local_Q_Global_BH` | Poisson p-value corrected across all peak records |
+| `Empirical_Local_Q_Global_BH` | Empirical p-value corrected across all peak records |
+| `Poisson_Local_Q_By_Signal_BH` | Poisson correction performed separately for `D3U` and `Colony` records |
+| `Empirical_Local_Q_By_Signal_BH` | Empirical correction performed separately for `D3U` and `Colony` records |
+| `Fold_Over_Expected_Count_Plus1` | `(observed + 1) / (expected + 1)` |
+| `Region_Class` | Mutually exclusive peak category: centromeric, terminal, pericentromeric, or internal |
+| `Distance_To_Centromere_Bp` | Zero for overlap; otherwise shortest edge-to-edge distance to the combined `acen` interval |
+| `Nearest_Chromosomal_Landmark` | Closest of p telomere, q telomere, and centromere when centromere data are available |
+
+## Statistical interpretation
+
+For each signal family and chromosome, the code selects one highest-density D3U bin and one highest-density colony bin. Ties are resolved by count and then by the earliest bin index. The local background consists of available flanking bins within the configured radius; the peak itself is excluded, and chromosome ends therefore have fewer background bins.
+
+The Poisson and empirical tests answer related but different questions:
+
+- the Poisson p-value evaluates the peak count under an explicit local count model;
+- the empirical p-value ranks the observed density against neighboring-bin densities; it is not a permutation or genome-wide resampling test;
+- BH q-values address multiple comparisons, so a raw p-value below 0.05 is not necessarily FDR-significant.
+
+With the `main.py` radius of 15, an internal peak has at most 30 background bins. The smallest possible empirical p-value is therefore `1/31` before correction. The significant-peaks CSV is filtered only by `Poisson_Local_Q_Global_BH <= alpha`; empirical significance is reported separately and does not control inclusion in that file.
+
+If the expected local Poisson rate is zero and the observed count is positive, the implementation returns `0.0`. Very small values may also underflow numerically. A displayed zero should not be interpreted as a mathematically proven probability of exactly zero.
+
+Peak significance and genomic location are separate properties. `Region_Class` describes the position of the selected highest-density bin; it does not determine whether that peak is statistically significant.
+
+## Reproducing the paper analyses
+
+This repository documents important computational stages but is not currently a turnkey reproduction package. A defensible reproduction requires:
+
+1. the GRCh38.p14 chromosome sequences used by the study;
+2. the exact repeat-pattern file;
+3. sufficient memory and disk space for genome-wide in-memory extraction and large CSV outputs;
+4. `Human_Genome_Chromosomes_length.csv` and, for regional annotation, compatible cytobands;
+5. a consistent result-set name across extraction, Circos plotting, and statistical analysis;
+6. a recorded Python/package environment;
+7. explicit validation of the matching and coordinate conventions described above against the published extraction protocol.
+
+The current source does not implement every analysis described in the papers, including all gene/intergenic annotations, transposable-element comparisons, cross-species conservation analyses, or direct reconstruction of primary and secondary recombinant structures. The binned peak/FDR workflow in `statistics_analysis.py` should be treated as the analysis implemented in this code version, not automatically as the source of every published result.
+
+## Computational considerations
+
+- Genome sequences and extracted occurrence tables are held in memory by `colonies.py`; memory use grows with genome size and repeat abundance.
+- Genome-wide intermediate CSVs can be hundreds of megabytes or larger.
+- Extraction performs one regex scan per configured motif per chromosome sequence.
+- Plotting and statistics load integrated CSVs with pandas.
+- `column-eliminator.py` is the exception: it processes and verifies CSV rows as streams.
+- Runtime and storage requirements depend on reference size, motif frequency, and the number of generated result tables; no benchmark or minimum hardware specification is included.
+
+## Limitations and interpretation
+
+- Repeat-rich or statistically enriched regions are candidate or putative recombination-associated regions, not direct observations of crossover.
+- Primary and secondary recombinants are concepts in the proposed biological model and are not experimentally reconstructed by these scripts.
+- The active extraction behavior is non-overlapping within each same-motif regex scan.
+- The stored end-coordinate convention differs from standard 1-based inclusive coordinates.
+- Colony membership in the code uses `Distance_to_next <= 500`, while published descriptions may state a separation of less than 500 bp.
+- The current driver depends on a hard-coded historical result-set name and precomputed intermediate data.
+- Optional SciPy availability changes which numerical implementation is used for Poisson upper tails.
+- Synthetic tests cover CENP-B scanning and plotting; the legacy D3U pipeline has no dedicated automated test suite, and dependencies are not pinned.
+
+## Data availability
+
+The Git configuration excludes `input/` and `output/`. Reference genomes, local result sets, large integrated CSV files, figures, and supplementary or processed datasets are therefore not part of the tracked source tree. Obtain GRCh38.p14 from an authoritative reference-genome provider and obtain publication-associated supplementary data through the articles or their data-availability statements.
+
+Do not assume that a local `input/` directory is distributed with a clone of this repository.
+
+## Related publications
+
+1. Ohadi M, Tajeddin N, Bayat H, Annear DJ, Maddi AMA, et al. **Minimal repeats are ubiquitous sites of crossover and recombination across the human genome.** *BMC Genomics*. 2025;26:550. [https://doi.org/10.1186/s12864-025-11734-3](https://doi.org/10.1186/s12864-025-11734-3)
+
+2. Ohadi M, Arabfard M, Khamse S, Alizadeh S, Vafadar S, Bayat H, et al. **Novel crossover and recombination hotspots massively spread across primate genomes.** *Biology Direct*. 2024;19:70. [https://doi.org/10.1186/s13062-024-00508-8](https://doi.org/10.1186/s13062-024-00508-8)
+
+The 2024 study provides the preceding trinucleotide-repeat framework; the 2025 study extends the investigation to simpler D2U/D3U repeat structures and finer-scale repeat-rich regions.
+
+## Citation
+
+If this source contributes to a publication, report, or derived dataset, cite the 2025 BMC Genomics article above. Also cite the 2024 Biology Direct article when discussing the preceding colony/hotspot framework.
+
+## License
+
+No `LICENSE` file is present. Unless the copyright holders provide an explicit license, the source should not be assumed to grant permission for redistribution or reuse beyond applicable law. Contact the authors or repository owner for licensing terms.
+
+## Development documentation
+
+Proposed architecture, development milestones, and branch strategy are documented separately in [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md).
