@@ -253,7 +253,8 @@ def create_chromosome_figure(chromosome, bands, histogram, bin_size=DEFAULT_BIN_
     return figure
 
 
-def _draw_chromosome_panel(ideogram, distribution, chromosome, bands, histogram, bin_size, combined=False):
+def _draw_chromosome_panel(ideogram, distribution, chromosome, bands, histogram, bin_size, combined=False,
+                            information_fontsize=15):
     """Use identical data, colors and geometry for individual and combined plots."""
     from matplotlib.patches import Patch, PathPatch, Rectangle
     from matplotlib.ticker import MaxNLocator, ScalarFormatter
@@ -336,7 +337,7 @@ def _draw_chromosome_panel(ideogram, distribution, chromosome, bands, histogram,
         information = "Number of sites: %s\nChromosome length: %.3f Mb\nCentromere start locus: %s\nCentromere end locus: %s" % (
             format(chromosome.total_sites, ","), chromosome.length / 1_000_000, acen_start, acen_end)
         distribution.text(0.99, 0.97, information, transform=distribution.transAxes,
-                           ha="right", va="top", multialignment="left", fontsize=15,
+                           ha="right", va="top", multialignment="left", fontsize=information_fontsize,
                            color="black", linespacing=1.2, gid="chromosome_summary",
                            bbox=dict(boxstyle="round,pad=0.4", facecolor="white",
                                      edgecolor="#cccccc", alpha=0.95))
@@ -372,7 +373,8 @@ def create_combined_chromosome_figure(chromosomes, bands, histograms, bin_size=D
         ideogram = figure.add_subplot(panel[0])
         distribution = figure.add_subplot(panel[1], sharex=ideogram)
         _draw_chromosome_panel(ideogram, distribution, chromosomes[name], bands[name],
-                               histograms[name], bin_size, combined=True)
+                               histograms[name], bin_size, combined=True,
+                               information_fontsize=13 if columns == 3 else 15)
     figure.supxlabel("Position from chromosome start (Mb)", fontsize=24, y=0.045)
     figure.supylabel("CENP-B motif sites / Mb", fontsize=24, x=0.008)
     handles = [Patch(facecolor=color, edgecolor="#707070", label=stain,

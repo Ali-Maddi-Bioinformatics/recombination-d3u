@@ -142,8 +142,14 @@ class PlotTests(unittest.TestCase):
                 self.assertEqual(old.get_xlim(), new.get_xlim())
                 self.assertEqual([patch.get_facecolor() for patch in old.patches],
                                  [patch.get_facecolor() for patch in new.patches])
-                self.assertEqual([(text.get_text(), text.get_fontsize(), text.get_color()) for text in old.texts],
-                                 [(text.get_text(), text.get_fontsize(), text.get_color()) for text in new.texts])
+                self.assertEqual([(text.get_text(), text.get_color()) for text in old.texts],
+                                 [(text.get_text(), text.get_color()) for text in new.texts])
+                for old_text, new_text in zip(old.texts, new.texts):
+                    if old_text.get_gid() == "chromosome_summary":
+                        self.assertEqual(old_text.get_fontsize(), 15)
+                        self.assertEqual(new_text.get_fontsize(), 13)
+                    else:
+                        self.assertEqual(old_text.get_fontsize(), new_text.get_fontsize())
                 self.assertEqual([label.get_fontsize() for label in old.get_xticklabels()],
                                  [label.get_fontsize() for label in new.get_xticklabels()])
             positions = [axis.get_position() for axis in alternative.axes[::2]]
