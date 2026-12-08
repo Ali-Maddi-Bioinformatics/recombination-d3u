@@ -7,12 +7,13 @@ from textwrap import dedent
 from reference_sources import (HUMAN, ASSEMBLIES, canonical_assembly, is_human,
                                suggestions, identify_reference)
 from run_config import (CHROMOSOMES, MOTIFS, ConfigError, resolve_path,
-                        validate_config, validate_url)
+                        validate_config, validate_url, validation_notes, validate_motifs)
 from path_utils import require_relative
+import console_ui as ui
 
 
-def section(title):
-    print("\n" + "=" * 72 + "\n" + title + "\n" + "=" * 72)
+def section(title, role="section"):
+    ui.section(title, role)
 
 
 def body(text):
@@ -20,25 +21,23 @@ def body(text):
 
 
 def text_input(title, explanation, input_fn, *, default=None, label=None, example=None):
-    if title:
-        print("\n" + title + "\n")
+    ui.question(title)
     body(explanation)
     if example:
         print("\n    Example: " + example)
-    print("\n    Default: " + (label if label else str(default) if default not in (None, "") else "None — required"))
+    print("\n" + ui.styled("    Default: " + (label if label else str(default) if default not in (None, "") else "None — required"), "default"))
     while True:
-        value = input_fn("\n    Your input: ").strip()
+        value = ui.read_input("\n    Your input: ", input_fn).strip()
         if not value:
             if default is None:
-                print("    This field is required and has no default. Please enter a value.")
+                ui.error("This field is required and has no default. Please enter a value.")
                 continue
             value = default
         return value
 
 
 def choice(title, explanation, options, input_fn, default=1):
-    if title:
-        print("\n" + title + "\n")
+    ui.question(title)
     body(explanation)
     print()
     for index, option in enumerate(options, 1):
@@ -47,15 +46,15 @@ def choice(title, explanation, options, input_fn, default=1):
         for line in lines[1:]:
             print("        " + line)
         print()
-    print("    Default: " + ("[%d] %s" % (default, options[default - 1].splitlines()[0])
-                              if default else "None — required"))
+    print(ui.styled("    Default: " + ("[%d] %s" % (default, options[default - 1].splitlines()[0])
+                              if default else "None — required"), "default"))
     while True:
-        answer = input_fn("\n    Your choice: ").strip()
+        answer = ui.read_input("\n    Your choice: ", input_fn).strip()
         if not answer and default:
             return default
         if answer.isascii() and answer.isdigit() and 1 <= int(answer) <= len(options):
             return int(answer)
-        print("    Please choose one of: %s." % ", ".join(str(i) for i in range(1, len(options) + 1)))
+        ui.error("Please choose one of: %s." % ", ".join(str(i) for i in range(1, len(options) + 1)))
 
 
 def custom_number(title, explanation, default, label, input_fn, *, minimum=0, fraction=False):
@@ -69,7 +68,7 @@ def custom_number(title, explanation, default, label, input_fn, *, minimum=0, fr
     if selected == 1:
         return default
     while True:
-        raw = text_input("", "    " + ("Enter a decimal number greater than 0 and less than 1." if fraction else
+        raw = text_input(title.split(". ", 1)[-1] + " — custom value", "    " + ("Enter a decimal number greater than 0 and less than 1." if fraction else
             "Enter a whole number in base pairs, without commas. Zero is allowed." if minimum == 0 else
             "Enter a positive whole number, without commas."), input_fn, example=str(default))
         try:
@@ -81,8 +80,8 @@ def custom_number(title, explanation, default, label, input_fn, *, minimum=0, fr
                 raise ValueError()
             return value
         except ValueError:
-            print("    " + ("Enter a decimal number greater than 0 and less than 1, for example 0.05."
-                if fraction else "Enter a whole number greater than or equal to %d, without commas." % minimum))
+            ui.error("Enter a decimal number greater than 0 and less than 1, for example 0.05."
+                if fraction else "Enter a whole number greater than or equal to %d, without commas." % minimum)
 
 
 def detect_source(location, path, input_fn):
@@ -103,7 +102,7 @@ def detect_source(location, path, input_fn):
             (".fa", ".fasta", ".fna", ".txt", ".fa.gz", ".fasta.gz", ".fna.gz", ".txt.gz")):
         kind = "fasta"
     else:
-        selected = choice("", "    The input type could not be determined from this location.",
+        selected = choice("Genome input location — confirm input type", "    The input type could not be determined from this location.",
             ["This will be a FASTA file", "This will be a chromosome directory", "Enter another location"],
             input_fn, default=None)
         if selected == 3:
@@ -123,9 +122,7 @@ def source_question(reference, path, input_fn):
                  "Enter another local path or URL"], input_fn)
             if selected == 1:
                 return {"kind": "url", "location": known["genome"]}
-        else:
-            print("\n" + title)
-        location = text_input("", """
+        location = text_input(title if not known else "Genome input location — custom path or URL", """
             Enter one of the following:
 
               • A local FASTA file, optionally compressed with gzip.
@@ -144,7 +141,7 @@ def source_question(reference, path, input_fn):
             if source:
                 return source
         except ConfigError as error:
-            print("    " + str(error))
+            ui.error(str(error))
 
 
 def review_identity(reference, path, input_fn):
@@ -161,7 +158,7 @@ def review_identity(reference, path, input_fn):
             if matched:
                 status = "matched"
             else:
-                section("REFERENCE MISMATCH — " + ("GENOME ASSEMBLY" if field == "assembly" else "SPECIES"))
+                section("REFERENCE MISMATCH — " + ("GENOME ASSEMBLY" if field == "assembly" else "SPECIES"), "warning")
                 print("\nSelected %s:\n  %s\n\n%s reported by the source:\n  %s\n\nEvidence:\n  %s" %
                       (field, selected, field.capitalize(), reported, detected["evidence"]))
                 answer = choice("", "    Choose how to continue:",
@@ -180,13 +177,12 @@ def review_identity(reference, path, input_fn):
         records[field] = {"status": status, "selected": selected, "reported": reported,
                           "evidence": detected.get("evidence")}
     reference["verification"] = records
-    print("\n    Input location:\n      " + reference["source"]["location"])
+    print("\n    Input location:\n      " + ui.styled(reference["source"]["location"], "answer"))
     print("    Input type:\n      " + reference["source"]["kind"])
-    print("    Species:\n      " + reference["species"])
-    print("    Assembly:\n      " + reference["assembly"])
+    print("    Species:\n      " + ui.styled(reference["species"], "answer"))
+    print("    Assembly:\n      " + ui.styled(reference["assembly"], "answer"))
     if not detected:
-        print("\nReference identity could not be verified from the available metadata.")
-        print("Verification status: Not verified")
+        print("    Identification status:\n      Not verified")
     else:
         print("    Identification status:\n      Source identity reviewed; sequence content verification pending.")
     return True
@@ -235,7 +231,8 @@ def annotation_question(reference, asset, input_fn, config_path=None):
             Use annotations from the selected genome assembly.
             Coordinates must follow the UCSC 0-based, half-open convention.
         """)
-        location = text_input("", explanation, input_fn, example=(
+        location = text_input("Chromosome-length source — custom path or URL" if sizes else
+                              "Cytoband annotation source — custom path or URL", explanation, input_fn, example=(
             "input/Human_Genome_Chromosomes_length.csv" if sizes else "input/Human_Cytobands.tsv"))
         try:
             if "://" in location:
@@ -247,7 +244,7 @@ def annotation_question(reference, asset, input_fn, config_path=None):
             resolve_path(location, config_path)
             return {"kind": "local", "location": location}
         except (ConfigError, ValueError) as error:
-            print("    " + str(error))
+            ui.error(str(error))
 
 
 def summary(config, path):
@@ -256,7 +253,7 @@ def summary(config, path):
     def group(title, rows):
         print("\n" + title)
         for name, value in rows:
-            print("  %-25s %s" % (name + ":", value))
+            print("  %-25s %s" % (name + ":", ui.styled(str(value), "answer")))
     group("Run", [("Title", config["run"]["title"] or "Not set"), ("ID", config["run"]["id"])])
     group("Locations", [("Input file", "input.json"),
                         ("Output folder", config["paths"]["output_dir"])])
@@ -285,6 +282,8 @@ def summary(config, path):
         ("D3U statistics", enabled(outputs["statistics"])), ("Circos figures", enabled(outputs["circos"])),
         ("Figure formats", ",".join(outputs["formats"])), ("Figure resolution", "%s DPI" % outputs["dpi"]),
         ("CENP-B analysis", enabled(config["optional_analyses"]["cenp_b"]))])
+    for note in validation_notes(config):
+        ui.warning(note)
 
 
 def guided_config(config, path, input_fn=input):
@@ -308,16 +307,15 @@ def guided_config(config, path, input_fn=input):
     ref = config["reference"]
     answer = choice("02. Species", "    Select the organism whose genome will be analyzed.",
                     [HUMAN, "Enter another scientific name"], input_fn)
-    ref["species"] = HUMAN if answer == 1 else text_input("", "    Enter the scientific name of the organism.", input_fn)
+    ref["species"] = HUMAN if answer == 1 else text_input("Species — scientific name", "    Enter the scientific name of the organism.", input_fn)
     if is_human(ref["species"]):
         ref["species"] = HUMAN
         answer = choice("03. Genome assembly", "    Select your reference genome version.\n"
             "    Your sequence and annotation files must belong to this assembly.",
             [ASSEMBLIES["hs1"]["label"], ASSEMBLIES["hg38"]["label"], "Enter another assembly"], input_fn)
         ref["assembly"] = ("hs1", "hg38")[answer - 1] if answer < 3 else canonical_assembly(
-            text_input("", "    Enter the assembly name or accession.", input_fn, example="GCF_000001405.40"))
+            text_input("Genome assembly — custom name or accession", "    Enter the assembly name or accession.", input_fn, example="GCF_000001405.40"))
     else:
-        print("\n    Scientific analysis supports Homo sapiens only in this version.")
         ref["assembly"] = text_input("03. Genome assembly", "    Enter the assembly name or accession.", input_fn)
     while True:
         ref["source"] = source_question(ref, path, input_fn)
@@ -338,10 +336,9 @@ def guided_config(config, path, input_fn=input):
     if is_human(ref["species"]):
         custom = choice("07. Chromosomes to analyze", explanation,
             ["All 25 human chromosomes\nchr1 through chr22, chrX, chrY and chrM", "Enter a custom chromosome list"], input_fn) == 2
-    else:
-        print("\n07. Chromosomes to analyze")
     if custom:
-        ref_chroms = text_input("", "    Enter chromosome names separated by commas.", input_fn, example="chr1,chr2,chrX")
+        ref_chroms = text_input("Chromosomes to analyze — custom list" if is_human(ref["species"]) else
+                               "07. Chromosomes to analyze", "    Enter chromosome names separated by commas.", input_fn, example="chr1,chr2,chrX")
         config["chromosomes"] = [part.strip() for part in ref_chroms.split(",")]
     else:
         config["chromosomes"] = list(CHROMOSOMES)
@@ -354,8 +351,20 @@ def guided_config(config, path, input_fn=input):
           (TA)3 represents TATATA
     """, ["All 12 D3U patterns in the six orientation pairs\nAC/CA, AG/GA, AT/TA, CG/GC, CT/TC and GT/TG",
            "Enter a custom D3U pattern list"], input_fn)
-    config["motifs"] = list(MOTIFS) if answer == 1 else [part.strip() for part in text_input("",
-        "    Enter repeat expressions separated by commas.", input_fn, example="(AT)3,(TA)3").split(",")]
+    if answer == 1:
+        config["motifs"] = list(MOTIFS)
+    else:
+        while True:
+            raw = text_input("D3U patterns — custom list",
+                "    Enter a non-empty subset of the 12 default D3U patterns, separated by commas.\n"
+                "    Allowed patterns: " + ", ".join(MOTIFS) + "\n"
+                "    Other patterns and duplicate entries are not allowed.",
+                input_fn, example="(AT)3,(TA)3")
+            try:
+                config["motifs"] = validate_motifs(raw.split(","))
+                break
+            except ConfigError as error:
+                ui.error(str(error))
     section("[4/7] OUTPUT LOCATION")
     answer = choice("09. Output folder", """
         Choose where this run's generated files will be stored.
@@ -368,7 +377,7 @@ def guided_config(config, path, input_fn=input):
     """, ["Use the generated output folder\n" + config["paths"]["output_dir"], "Enter another output folder"], input_fn)
     if answer == 2:
         while True:
-            value = text_input("", "    Enter an output folder path inside this run folder.", input_fn)
+            value = text_input("Output folder — custom path", "    Enter an output folder path inside this run folder.", input_fn)
             try:
                 candidate = require_relative(value)
                 resolved = resolve_path(candidate, path)
@@ -378,7 +387,7 @@ def guided_config(config, path, input_fn=input):
                 config["paths"]["output_dir"] = candidate
                 break
             except ValueError as error:
-                print("    " + str(error))
+                ui.error(str(error))
     section("[5/7] ANALYSIS SETTINGS")
     settings = [
         ("10. Genomic bin size", "bin_size_bp", 1000000, "1000000 bp — 1 Mb", 1, False, """

@@ -56,6 +56,18 @@ def _integer(value, field, minimum=1):
         _fail(field, "expected an integer >= %d" % minimum)
 
 
+def validate_motifs(values):
+    """Return a canonical, non-empty subset of the twelve supported D3Us."""
+    if not isinstance(values, list) or not values:
+        _fail("motifs", "provide a non-empty list of default D3U patterns")
+    normalized = [_text(value, "motifs[%d]" % index).upper() for index, value in enumerate(values)]
+    if any(value not in MOTIFS for value in normalized):
+        _fail("motifs", "choose only from the 12 default D3U patterns: " + ", ".join(MOTIFS))
+    if len(set(normalized)) != len(normalized):
+        _fail("motifs", "duplicate patterns are not allowed (case is ignored)")
+    return normalized
+
+
 def resolve_path(value, config_path):
     """Resolve a run-relative path without permitting parent or link escapes."""
     return contained_path(value, Path(config_path).resolve().parent)
@@ -249,13 +261,7 @@ def validate_config(config, config_path):
         normalized.append("chr%d" % int(value[3:]) if value.startswith("chr") and value[3:].isdigit() else value)
     if len(set(normalized)) != len(normalized):
         _fail("chromosomes", "duplicate chromosome aliases")
-    normalized_motifs = []
-    for value in config["motifs"]:
-        if not re.fullmatch(r"\([ACGTacgt]{2}\)3", value):
-            _fail("motifs", "M1 supports D3U expressions such as (AT)3")
-        normalized_motifs.append(value.upper())
-    if len(set(normalized_motifs)) != len(normalized_motifs):
-        _fail("motifs", "duplicate motif aliases ignoring case")
+    resolved["motifs"] = validate_motifs(config["motifs"])
 
     analysis = config["analysis"]
     _object(analysis, "analysis", ["bin_size_bp", "local_radius_bins", "telomere_radius_bp",
@@ -328,8 +334,6 @@ def reserve_output(config, config_path):
 def prerequisite_issues(config, config_path=None):
     """Cheap availability checks only, without reading genome sequence content."""
     issues = []
-    if not is_human(config["reference"]["species"]):
-        issues.append("reference.species: scientific analysis supports Homo sapiens only in this version")
     for field in ("species", "assembly"):
         record = config["reference"].get("verification", {}).get(field, {})
         if record and record["selected"] != config["reference"][field]:
@@ -374,6 +378,18 @@ def prerequisite_issues(config, config_path=None):
         elif not Path(value).is_file():
             issues.append("reference.%s: missing file %s" % (key, display_path(value, Path(config_path).resolve().parent if config_path else None)))
     return issues
+
+
+def validation_notes(config):
+    """Non-blocking identity-validation limitations, shown after data collection."""
+    if not is_human(config["reference"]["species"]):
+        return ["Automatic species/assembly validation is limited to human references in this version. "
+                "Verify the selected nonhuman genome and annotation identities manually."]
+    records = config["reference"].get("verification", {})
+    if any(records.get(field, {}).get("status", "not_verified") == "not_verified" for field in ("species", "assembly")):
+        return ["Reference identity could not be verified from the available metadata. "
+                "Verify the selected genome and annotation identities manually."]
+    return []
 
 
 def validate_url(value, field):

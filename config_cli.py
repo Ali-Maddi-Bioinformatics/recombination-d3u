@@ -5,9 +5,10 @@ import sys
 from pathlib import Path
 
 from run_config import (ConfigError, load_config, new_template, prerequisite_issues,
-                        reserve_output, save_new_config, validate_config, RUN_ID_PATTERN)
+                        reserve_output, save_new_config, validate_config, RUN_ID_PATTERN, validation_notes)
 from setup_form import choice, guided_config, section
 from path_utils import require_relative, filesystem_error, contained_path
+import console_ui as ui
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 
@@ -17,21 +18,26 @@ class ConsoleParser(argparse.ArgumentParser):
         # argparse otherwise echoes arbitrary invalid path arguments verbatim.
         if "invalid choice:" in message or "unrecognized arguments:" in message:
             message = "invalid command or argument; use --help for available options"
-        super().error(message)
+        self.print_usage(sys.stderr)
+        ui.error(message, retry=False, stream=sys.stderr)
+        self.exit(2)
 
 
-def report(path, prepare_output=False):
+def report(path, prepare_output=False, show_notes=True):
     stored = load_config(path)
     config = validate_config(stored, path)
     if prepare_output:
         reserve_output(config, path)
     section("INPUT VALIDATION")
-    print("Configuration valid. The saved settings passed validation.")
+    print(ui.styled("Configuration valid. The saved settings passed validation.", "success"))
     print("Run ID:\n  %s\nInput file:\n  %s\nOutput folder:\n  %s" %
           (config["run"]["id"], "input.json", stored["paths"]["output_dir"]))
+    if show_notes:
+        for note in validation_notes(stored):
+            ui.warning(note)
     issues = prerequisite_issues(config, path)
     for issue in issues:
-        print("Reference preparation pending: " + issue)
+        ui.warning("Reference preparation pending: " + issue)
     if not issues:
         print("Reference paths are available. Sequence content verification is pending.")
     print("Setup complete. Scientific analysis has not started yet.")
@@ -50,12 +56,13 @@ def setup(workspace, path=None, interactive=False, input_fn=input):
     save_new_config(config, destination)
     persisted = load_config(destination)
     reserve_output(persisted, destination)
-    print("Settings saved successfully: input.json\nRun ID: " + persisted["run"]["id"])
+    print(ui.styled("Settings saved successfully: input.json", "success"))
+    print("Run ID: " + persisted["run"]["id"])
     if not interactive:
         print("Review the template defaults and source selections before use.")
         print('Validate with: python main.py validate %s' % persisted["run"]["id"])
         return 0
-    return report(destination, prepare_output=True)
+    return report(destination, prepare_output=True, show_notes=False)
 
 
 def missing_input_menu(workspace, path=None, input_fn=input):
@@ -67,12 +74,15 @@ def missing_input_menu(workspace, path=None, input_fn=input):
 
 
 def main(argv=None):
+    ui.configure("auto")
     def relative_argument(value):
         try:
             return Path(require_relative(value))
         except ValueError as error:
             raise argparse.ArgumentTypeError(str(error)) from None
     parser = ConsoleParser(description="Run setup and input validation.")
+    parser.add_argument("--color", choices=("auto", "always", "never"), default="auto",
+                        help="Console colors: auto-detect (default), always, or never.")
     parser.add_argument("--run", help="Select an existing run ID and reserve/verify its output folder.")
     parser.add_argument("--config", type=relative_argument, help="Existing input.json inside the configured workspace.")
     parser.add_argument("--workspace", type=relative_argument, default=Path("workspace"),
@@ -82,9 +92,12 @@ def main(argv=None):
     init.add_argument("--workspace", type=relative_argument, default=None, dest="init_workspace",
                       help="Workspace location inside the project; default: workspace.")
     init.add_argument("--interactive", action="store_true")
+    init.add_argument("--color", choices=("auto", "always", "never"), default=None, dest="init_color",
+                      help="Console colors: auto, always, or never.")
     validate = commands.add_parser("validate", help="Validate without prompting or writing files.")
     validate.add_argument("run_id", help="Existing run ID (or an input.json path inside the workspace).")
     args = parser.parse_args(argv)
+    ui.configure(getattr(args, "init_color", None) or args.color)
     try:
         if sum((args.config is not None, args.run is not None, args.command is not None)) > 1:
             raise ConfigError("CLI: select one run or one command")
@@ -119,11 +132,12 @@ def main(argv=None):
             raise ConfigError("input: supply --run RUN_ID, validate RUN_ID, or init; interactive input is unavailable")
         return missing_input_menu(workspace)
     except (ConfigError, OSError, ValueError) as error:
-        print("Input error: %s" % (filesystem_error(error) if isinstance(error, OSError) else str(error)), file=sys.stderr)
+        ui.error("Input error: %s" % (filesystem_error(error) if isinstance(error, OSError) else str(error)),
+                 retry=False, stream=sys.stderr)
         return 2
     except RuntimeError:
-        print("Input error: filesystem link cannot be resolved inside the run.", file=sys.stderr)
+        ui.error("Input error: filesystem link cannot be resolved inside the run.", retry=False, stream=sys.stderr)
         return 2
     except (EOFError, KeyboardInterrupt):
-        print("\nSetup cancelled. No input file was saved.", file=sys.stderr)
+        print("\n\nSetup cancelled. No input file was saved.\n", file=sys.stderr)
         return 130

@@ -182,7 +182,7 @@ class ConfigurationTests(unittest.TestCase):
                 patch.object(config_cli, "new_template", return_value=(self.config, self.path)):
             status = config_cli.setup(self.workspace, interactive=True, input_fn=lambda prompt: next(answers))
         self.assertEqual(status, 3)
-        report.assert_called_once_with(self.path, prepare_output=True)
+        report.assert_called_once_with(self.path, prepare_output=True, show_notes=False)
         saved = rc.load_config(self.path)
         self.assertEqual(set(saved), set(self.config))
         self.assertEqual(saved["reference"]["source"]["kind"], "fasta")

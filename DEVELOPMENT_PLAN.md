@@ -211,8 +211,10 @@ M1 form approved on 2026-12-08: 21 questions in seven sections, numeric options
 with custom-value subquestions, explicit defaults, and a readable final review.
 Default species is human, assembly hs1, matching provider sources are suggested,
 and CENP-B defaults to enabled. Custom numeric examples use default values.
-Nonhuman identity may be recorded but requires manual assembly/chromosomes and
-remains blocked for scientific execution. The form does not discover other
+Nonhuman identity may be recorded but requires manual assembly/chromosomes.
+The human-only automatic identity-validation limitation is shown after all
+fields are collected as a non-blocking final note, not as an early warning or
+scientific-execution restriction. The form does not discover other
 species' assemblies. Genome type is inferred from location or confirmed when
 ambiguous. Recognised source identity and adjacent reports support mismatch
 review; sequence content validation is still M3 work. No live metadata fetch
@@ -241,6 +243,22 @@ leave the deployment workspace or redirect to another run through a link.
 Absolute resolution is internal only; HTTP(S) URLs are unchanged. M2/M3 logs,
 artifact generation and web-facing events must preserve this rule. Keep
 historical data intact and require explicit migration/import for older layouts.
+
+Console readability refinement: after committing the completed M1/workspace
+work as df80aba, add larger question/section spacing and distinct error/retry
+blocks. ANSI color is optional (`--color auto|always|never`); plain redirected
+output and unsupported terminals retain all textual boundaries and status
+labels. This presentation-only change does not alter scientific parameters,
+run identity, stored fields, or confinement rules.
+
+Follow-up console refinement: all genome-source branches and custom-value
+subquestions use the same heading/separator renderer. Review values are bright
+green when ANSI is enabled; real terminal input inherits
+green while typing, with reset on completion/interruption. IDE input editors
+may ignore live styling. Per owner feedback, do not reprint an Answer line
+after user input; retain live input styling and the final review only. Defer
+unknown-identity limitations to final review and avoid repeating them after
+the interactive save; standalone validation still reports its final notes.
 
 | Milestone | Scope to agree before implementation | Completion evidence |
 |---|---|---|

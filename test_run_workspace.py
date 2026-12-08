@@ -60,7 +60,7 @@ class WorkspaceTests(unittest.TestCase):
                 self.inputs(["2", r"..\shared.csv", "input/lengths.csv"]), config_path=self.path)
         self.assertEqual(source["location"], "input/genome.fa")
         self.assertEqual(annotation["location"], "input/lengths.csv")
-        self.assertIn("enter another path", console.getvalue())
+        self.assertIn("enter another path", " ".join(console.getvalue().split()))
         self.assertNotIn("../shared.fa", console.getvalue())
 
     def test_custom_output_prompt_retries_then_keeps_contained_path(self):
@@ -68,7 +68,7 @@ class WorkspaceTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()) as console:
             config = form.guided_config(self.config, self.path, self.inputs(answers))
         self.assertEqual(config["paths"]["output_dir"], "output/custom")
-        self.assertIn("enter another path", console.getvalue())
+        self.assertIn("enter another path", " ".join(console.getvalue().split()))
         self.assertNotIn("../escape", console.getvalue())
 
     def test_prepared_artifact_outside_run_is_rejected_before_validation(self):

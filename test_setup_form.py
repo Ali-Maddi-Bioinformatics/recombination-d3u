@@ -70,6 +70,28 @@ class FormTests(unittest.TestCase):
             self.assertEqual(result, value)
             self.assertIn("Example: " + str(value), console.getvalue())
 
+    def test_custom_motifs_retry_before_moving_to_output_question(self):
+        answers = [""] * 7 + ["2", "(AA)3", "(AT)3,(AT)3", "(AT)3,", "(AT)2", "(at)3, (ta)3"] + [""] * 13
+        with redirect_stdout(io.StringIO()) as console:
+            result = form.guided_config(self.config, self.path, self.answers(answers))
+        self.assertEqual(result["motifs"], ["(AT)3", "(TA)3"])
+        transcript = console.getvalue()
+        before_output = transcript.split("09. Output folder")[0]
+        self.assertEqual(before_output.count("[ERROR]"), 4)
+        self.assertNotIn("[ERROR]", transcript.split("09. Output folder")[1])
+        self.assertIn("12 default D3U patterns", before_output)
+
+    def test_motif_validation_allows_only_default_subset_for_file_inputs(self):
+        self.assertEqual(rc.validate_motifs(list(rc.MOTIFS)), rc.MOTIFS)
+        self.assertEqual(rc.validate_motifs([" (at)3 ", "(TA)3"]), ["(AT)3", "(TA)3"])
+        for values in ([], [""], ["(AA)3"], ["(CC)3"], ["(GG)3"], ["(TT)3"],
+                       ["(AT)2"], ["(AT)3", "(at)3"], ["(AT)3", None]):
+            with self.subTest(values=values), self.assertRaises(rc.ConfigError):
+                rc.validate_motifs(values)
+        self.config["motifs"] = ["(AA)3"]
+        with self.assertRaisesRegex(rc.ConfigError, "12 default"):
+            rc.validate_config(self.config, self.path)
+
     def test_path_detection_and_ambiguous_path_menu(self):
         directory = self.root / "chromosomes"
         directory.mkdir()
@@ -151,7 +173,11 @@ class FormTests(unittest.TestCase):
         self.assertIsNotNone(result)
         self.assertNotIn("[1] hs1", console.getvalue())
         self.assertNotIn("All 25 human chromosomes", console.getvalue())
-        self.assertTrue(any("Homo sapiens only" in issue for issue in rc.prerequisite_issues(result)))
+        self.assertFalse(any("Homo sapiens only" in issue for issue in rc.prerequisite_issues(result)))
+        self.assertNotIn("Scientific analysis supports Homo sapiens only", console.getvalue())
+        self.assertGreater(console.getvalue().index("Automatic species/assembly validation"),
+                           console.getvalue().index("[7/7] REVIEW AND SAVE"))
+        self.assertNotIn("[WARNING]", console.getvalue().split("[7/7] REVIEW AND SAVE")[0])
         self.assertEqual(result["reference"]["chromosome_sizes"]["kind"], "calculate")
 
     def test_custom_url_annotations_and_format_options(self):

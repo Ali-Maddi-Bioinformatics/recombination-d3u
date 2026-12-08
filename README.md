@@ -229,6 +229,29 @@ workspace/
       .run_identity.json
 ```
 
+Console questions and sections have separate divider lines and extra spacing.
+Errors appear in a distinct `[ERROR]` block followed by an explicit instruction
+to answer the same question again; warnings use `[WARNING]`. These markers
+remain readable without color. Auto color is enabled for detected ANSI-capable
+terminals; redirected output, `TERM=dumb`, and `NO_COLOR` disable auto color.
+Windows console virtual-terminal support is enabled when available. IDE
+consoles differ: force color only if the console supports ANSI, or disable it
+if escape codes are displayed. Explicit CLI color options override auto mode.
+
+```bash
+python main.py init --interactive --color auto
+python main.py init --interactive --color always
+python main.py init --interactive --color never
+```
+
+Errors are red, warnings yellow, headings/default labels cyan, and successful
+validation/save messages green. No additional terminal library is required.
+Input is bright green while typing in a real ANSI terminal and resets color
+on completion, Ctrl+C or EOF. Responses are not reprinted after entry. Values
+in the final review retain green styling. IDE consoles may render their own
+input editor; redirected/non-terminal input is not decorated with live input
+escapes.
+
 ```bash
 # Create a new template with approved human defaults.
 python main.py init
@@ -281,7 +304,17 @@ explicit `Default:` labels and conditional custom-value questions. Numeric
 examples match defaults, including 600 DPI. New configurations select human,
 hs1, its UCSC genome and annotation sources, all 25 human chromosomes, all 12
 D3U motifs, and CENP-B enabled. Other species can be recorded with a manual
-assembly/chromosome list, but scientific analysis is supported for humans only.
+assembly/chromosome list. The human-only automatic identity-validation
+limitation is a non-blocking note after all fields have been entered, before
+save, or at the end of standalone validation. It does not itself constitute a
+missing prerequisite or assert that scientific analysis of another species is
+supported or unsupported. This milestone still performs no scientific analysis.
+
+Custom D3U lists must be non-empty subsets of the twelve default patterns.
+Other patterns, empty entries, and duplicates are rejected immediately at
+question 08 and the custom-list question repeats. Case is ignored and valid
+entries are normalized to uppercase. The same restriction applies when reading
+an edited input.json file.
 
 Source identity may be identified from recognised UCSC/NCBI resource URLs or
 one adjacent assembly report inside the run (up to 1 MB). A filename alone is
@@ -328,7 +361,7 @@ for invalid input/setup, `3` for valid settings with pending prerequisites,
 `130` for interrupted interactive setup.
 
 ```bash
-python -m unittest test_run_config test_setup_form test_run_workspace -v
+python -m unittest test_console_ui test_run_config test_setup_form test_run_workspace -v
 ```
 
 ### Retained legacy post-processing implementation
