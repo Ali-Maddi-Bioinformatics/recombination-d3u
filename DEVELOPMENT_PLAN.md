@@ -4,7 +4,7 @@ For current functionality, inputs, outputs, and usage, see [README.md](README.md
 
 ## Unified pipeline roadmap (design draft, 2026-12-06)
 
-This document records the redesign and milestone status. Except for M1 as
+This document records the redesign and milestone status. Except for M1/M2 as
 described below, it does not describe implemented behavior. Before
 each milestone, agree its inputs, behavior, validation, and completion criteria
 with the project owner; implement that milestone only after approval. Update
@@ -32,6 +32,37 @@ pipeline must be decided, rather than automatically required.
   colony separation milestone. References to "main" below mean the eventual
   integration branch. This plan does not authorize branch creation, checkout,
   or merge; those operations require agreement at the relevant milestone.
+
+### M2 implementation review (2026-12-08)
+
+Implemented a standard-library runner with S00-S11 dependency traversal,
+per-run OS writer locking, atomic state/receipt publication, structured event
+logging, SHA-256 output verification, configuration/method/dependency signatures,
+and validated per-unit checkpoints. Input identity uses a documented metadata
+screening cache, with `--verify-inputs` for forced hashing. Completion receipts
+record the relevant settings, input identities, upstream completion IDs, method
+version, checkpoint coverage and artifact hashes using run-relative paths.
+
+The new `run <run-id>` command persists execution state separately from input.
+Only S00 has an implemented adapter. S01 explains that acquisition/preparation
+requires M3; consumers are blocked and unrequested branches disabled. No legacy
+scientific stage is invoked. `validate` and the earlier `--run` flag retain
+their setup-only behavior. Scientific stage adapters, download retry and
+per-chromosome scientific validators remain work for their later milestones.
+
+Synthetic checks cover output reuse; bin/plot/motif and method invalidation;
+independent-branch preservation; missing and same-size corrupt outputs;
+checkpoint continuation after interruption; stale running-state and malformed
+state recovery; incomplete event-tail repair; publication/validation failures;
+missing inputs; unsafe receipt paths; incompatible versions; and real
+cross-process lock exclusion. The combined M1/M2 suite has 92 tests: 91 passed
+and one filesystem-link privilege test skipped on Windows. No real-genome
+analysis was performed. No commit is implied by implementation approval.
+
+M2 is ready for owner review. Next is M3: agree reference download/storage,
+archive and FASTA preparation, chromosome selection/naming, length/cytoband
+validation, unit checkpoints, and atomic updates to `input.json` before
+implementing S01-S03. Existing scientific results remain untouched.
 
 ### Branch strategy and preservation of colony work
 
@@ -118,7 +149,8 @@ run is an explicit action. Do not copy multi-gigabyte references unnecessarily:
 use files already inside this run and record their identity. Acquisition/import
 of external datasets must be an explicit future preparation operation. Final
 directory names and collision handling are implemented by M1 as documented in
-README. Remaining artifact subdirectories and execution state belong to M2+.
+README. M2 adds execution state and checkpoint artifact subdirectories; scientific
+artifact contracts are defined in subsequent milestones.
 
 ### Complete stage inventory and dependencies
 
@@ -195,7 +227,7 @@ counts, and worker limits. A skipped stage should explain why it was skipped.
 
 ### Implementation milestones and approval gates
 
-M1 is implemented for owner critique; the remaining milestones are pending.
+M1 is accepted. M2 is implemented for owner review; M3 onward remain pending.
 Each milestone is reviewed and approved separately; commits and branch
 operations are not implied by implementation approval.
 
@@ -205,7 +237,7 @@ does not launch scientific stages. Legacy scientific code remains available
 for later integration, but its old two-path CLI dispatch is disabled. Field names and grouping are provisional at the
 owner's request. Validation uses small temporary fixtures; no real-genome scan
 is authorized or performed for this milestone. See README for the implemented
-commands, field contract, and exit statuses. M2 must add durable execution state
+commands, field contract, and exit statuses. M2 adds durable execution state
 and recovery; the M1 ownership marker does not represent stage completion.
 
 M1 form approved on 2026-12-08: 21 questions in seven sections, numeric options
@@ -237,7 +269,7 @@ and preparation history inside each workspace run. Previous layouts require
 explicit migration; they are never silently moved. The preparation
 update hook validates a local artifact via a required stage callback before
 atomically updating input.json, preserves original sources in history, and
-keeps run identity/paths stable. M2/M3 must call it after successful download,
+keeps run identity/paths stable. M3 adapters must call it after successful download,
 splitting, or annotation preparation, then use local artifacts on later runs.
 Completed checkpoints still require validity checks; a local path alone is not
 proof of completion. Review remote annotation availability and full assembly
@@ -252,7 +284,7 @@ Reject absolute, UNC, drive-qualified and home paths, and resolve filesystem
 links to check containment. Prompt for an alternative rather than rewriting
 an escaping path. CLI selection uses run IDs; configuration selection cannot
 leave the deployment workspace or redirect to another run through a link.
-Absolute resolution is internal only; HTTP(S) URLs are unchanged. M2/M3 logs,
+Absolute resolution is internal only; HTTP(S) URLs are unchanged. Execution logs,
 artifact generation and web-facing events must preserve this rule. Keep
 historical data intact and require explicit migration/import for older layouts.
 
@@ -275,7 +307,7 @@ the interactive save; standalone validation still reports its final notes.
 | Milestone | Scope to agree before implementation | Completion evidence |
 |---|---|---|
 | M1 | Input schema/format, template and wizard behavior, stable run layout, configuration/path validation | Both setup routes produce the same validated file; reload preserves run paths; incomplete templates cannot start analysis |
-| M2 | Shared runner, dependency graph, states, event reporting, integrity policy, safe writes, interrupted-run recovery | Small synthetic stages demonstrate reuse, missing/corrupt output detection, targeted invalidation, and interruption recovery |
+| M2 (implemented; review pending) | Shared runner, dependency graph, states, event reporting, integrity policy, safe writes, interrupted-run recovery | Synthetic DAGs demonstrate reuse, missing/corrupt output detection, targeted invalidation, checkpoint recovery and OS writer locking |
 | M3 | Reference acquisition and FASTA preparation (S01-S03), external Java integration or Python replacement, manual-input handling | Small FASTA fixtures validate decompression, selection, names, duplicates, reference compatibility, and resume |
 | M4 | Extract D3U logic from colony code (S04-S05); agree coordinates, overlap handling, output schemas, and checkpoints | Hand-checkable sequences establish approved scientific behavior; no unapproved real-genome scan |
 | M5 | Preserve source/data evidence and create the two analysis branches; remove colony code from D3U branch | D3U modules run without colony imports/fields; preserved colony source and data inventory remain available |

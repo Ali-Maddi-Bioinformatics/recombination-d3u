@@ -16,7 +16,7 @@ In the published GRCh38.p14 analysis, approximately four million AT/TA D3Us and 
 
 ## Repeat signal families
 
-The active batch workflow in `main.py` analyzes six orientation-paired D3U signals:
+The retained legacy batch workflow analyzes six orientation-paired D3U signals:
 
 | Signal family | Constituent D3Us |
 |---|---|
@@ -33,9 +33,12 @@ Individual orientations are extracted separately. `colonies.py` then creates bot
 
 | File | Purpose | Interface |
 |---|---|---|
-| `main.py` | Run configuration entry point and legacy driver for fixed-result-set Circos/statistical analysis. | Setup/validation commands selecting confined runs |
+| `main.py` | Run configuration/pipeline entry point and retained legacy analysis driver. | Setup, validation, and resumable traversal of confined runs |
 | `run_config.py` | Provisional versioned input contract, stable run identity, path resolution, ownership checks, and prerequisite availability. | Standard-library API for CLI or form clients |
 | `config_cli.py` | Template creation, guided setup, and configuration validation through the console. | Dispatched by `main.py` |
+| `pipeline_runner.py` | Dependency traversal, durable state, checked artifacts, unit checkpoints, exclusive writer lock and structured events. | Standard-library stage adapter API |
+| `pipeline_stages.py` | S00-S11 graph and configuration validation adapter; later scientific handlers are explicitly blocked. | `python main.py run <run-id>` |
+| `test_pipeline_runner.py` | Synthetic recovery, integrity, dependency and concurrency tests. | `python -m unittest test_pipeline_runner -v` |
 | `setup_form.py` | Approved numeric input form with conditional questions and identity mismatch review. | Called by configuration setup |
 | `reference_sources.py` | Human reference suggestions and conservative identification from provider URLs or adjacent assembly reports. | Standard-library library module |
 | `path_utils.py` | Relative public paths, internal path conversion, and filesystem error formatting without absolute filenames. | Shared path helpers |
@@ -380,8 +383,9 @@ validator before an atomic input update. Downloaded genomes become local
 `fasta` sources; split genomes become `chromosome_directory`. Prepared lengths
 and cytobands become local sources too. Updates preserve run identity and
 original-source history. Failure leaves input unchanged; identical updates do
-not duplicate history. M2/M3 still need to implement stages, checkpoints and
-scientific validation; this hook does not perform downloads or analysis.
+not duplicate history. M2 supplies the execution/checkpoint infrastructure;
+M3 must implement reference preparation and scientific validation. This hook
+does not perform downloads or analysis.
 
 Exit statuses: `0` for successful setup/validation with available paths, `2`
 for invalid input/setup, `3` for valid settings with pending prerequisites,
@@ -389,6 +393,81 @@ for invalid input/setup, `3` for valid settings with pending prerequisites,
 
 ```bash
 python -m unittest test_genome_inputs test_console_ui test_run_config test_setup_form test_run_workspace -v
+```
+
+### Durable pipeline traversal (M2)
+
+```bash
+python main.py run <run-id>
+python main.py run <run-id> --verify-inputs
+python main.py --workspace workspace/testing run <run-id>
+```
+
+Run the same command after stopping. Traversal starts with S00 every time;
+valid completed work is reported as `SKIP` and retains its `completed` state.
+The IDE entry point is still `main.py`; set its arguments to `run <run-id>`
+to test the runner. No arguments continue to open the setup menu.
+
+Currently S00 validates the entire saved configuration and publishes a small
+validation receipt. S01 is explicitly `blocked` until reference preparation
+is integrated in M3. Enabled dependent stages are blocked with their missing
+stage IDs, and unrequested branches are `disabled`. Even existing FASTA paths
+do not make an unimplemented scientific stage complete. No genome downloads,
+sequence scans, plots, or legacy-result imports occur in M2.
+
+Execution metadata lives inside this run's chosen output folder:
+
+| Relative path (default output folder) | Contents |
+|---|---|
+| `output/state.json` | Latest stage states, input hash cache and traversal summary |
+| `output/run_manifest.json` | Stage graph, method versions and integrity policy |
+| `output/logs/events.jsonl` | Timestamped structured actions with run/stage IDs and reasons |
+| `output/pipeline/<stage-id>/<signature>/complete.json` | Validated stage completion receipt |
+| `output/pipeline/<stage-id>/<signature>/units/<unit>/` | Validated unit receipts and generated files |
+| `.pipeline.lock` | Run-wide OS writer lock; released automatically when the process exits |
+
+Stage states are `pending`, `blocked`, `running`, `completed`, `failed`,
+`interrupted`, `stale`, and `disabled`. `reused` is a summary count, rather than
+a separate stage state. Ctrl+C retains settings and valid completed units;
+unvisited stages remain pending. A stage failure blocks its consumers while
+independent work can continue. Console output shows each stage/action and a
+final count; events also support a future web client.
+
+Reuse requires matching relevant settings, method version, upstream completion
+identity and verified output bytes. Generated outputs are SHA-256 checked on
+every reuse, including same-size corruption. Local inputs declared by future
+adapters are initially hashed in 4 MiB blocks. Later launches reuse their hash
+only when size, modification time and change time are unchanged. This metadata
+screen is a performance policy, not proof against deliberately preserved file
+metadata: `--verify-inputs` forces full input hashing. Large generated scientific
+artifacts will still be fully read on reuse; their cost must be reviewed when
+those adapters are integrated. Current S00 has no large external inputs.
+
+Changing a stage's settings/method or repairing its output changes its completion
+identity and invalidates consumers. Other branches remain reusable. Stage
+adapters explicitly select relevant settings and checkpoint units; expensive
+scientific units and validators are agreed in their own milestones.
+
+Outputs are produced in temporary directories, validated, flushed, published
+as separate generations, and covered by an atomically replaced receipt only
+after publication. A receipt is required for reuse. Partial generations are
+retained for diagnosis and never silently accepted; automatic cleanup is not
+implemented. JSON state is also replaced atomically. Malformed state is kept
+as `output/state.corrupt-<id>.json` and reconstructed from checked receipts;
+incompatible state versions require explicit migration. An incomplete final
+event line is preserved separately before repairing the event log. OS writer
+locking prevents two pipeline executions of the same run, including when a
+different output path is selected. Avoid editing inputs during execution.
+
+Runner exit statuses: `0` all requested stages completed/reused, `1` stage
+failure, `2` invalid configuration or execution precondition (including a busy
+run), `3` pending prerequisites or unimplemented handlers, `130` interruption.
+The default M2 run returns `3`, after completing S00. Its next invocation reuses
+S00 and still reports the M3 boundary. Existing setup/validation flags keep
+their earlier behavior; `--run` does not launch the stage runner.
+
+```bash
+python -m unittest test_pipeline_runner test_genome_inputs test_console_ui test_run_config test_setup_form test_run_workspace -v
 ```
 
 ### Retained legacy post-processing implementation

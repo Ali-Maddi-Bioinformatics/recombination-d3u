@@ -105,6 +105,10 @@ def main(argv=None):
                       help="Console colors: auto, always, or never.")
     validate = commands.add_parser("validate", help="Validate without prompting or writing files.")
     validate.add_argument("run_id", help="Existing run ID (or an input.json path inside the workspace).")
+    run = commands.add_parser("run", help="Traverse the durable pipeline and resume valid checkpoints.")
+    run.add_argument("run_id", help="Existing run ID inside the configured workspace.")
+    run.add_argument("--verify-inputs", action="store_true",
+                     help="Rehash local stage inputs instead of using unchanged metadata screening.")
     args = parser.parse_args(argv)
     ui.configure(getattr(args, "init_color", None) or args.color)
     try:
@@ -133,6 +137,33 @@ def main(argv=None):
             return setup(workspace, interactive=args.interactive)
         if args.command == "validate":
             return report(locate(args.run_id))
+        if args.command == "run":
+            from pipeline_runner import Runner
+            from pipeline_stages import stages_for
+            path = locate(args.run_id)
+            stored = load_config(path)
+            section("PIPELINE — CHECK AND RESUME")
+
+            def show(event):
+                if event["action"] == "SUMMARY":
+                    summary = event["counts"]
+                    print("\nCompleted: {completed} | Reused: {reused} | Blocked: {blocked} | "
+                          "Failed: {failed} | Disabled: {disabled} | Interrupted: {interrupted}".format(**summary))
+                    print("State: %s/state.json\nEvents: %s/logs/events.jsonl" %
+                          (stored["paths"]["output_dir"], stored["paths"]["output_dir"]))
+                    return
+                label = "%s%s — %s" % ((event["stage_id"] + " | ") if event["stage_id"] else "",
+                                         event["action"], event["reason"])
+                style = "error" if event["state"] == "failed" else "warning" if event["state"] in (
+                    "blocked", "interrupted", "stale") else "success" if event["state"] == "completed" else "section"
+                print(ui.styled("\n" + label, style), flush=True)
+
+            try:
+                return Runner(path, stages_for, on_event=show,
+                              verify_inputs=args.verify_inputs).run()
+            except KeyboardInterrupt:
+                ui.warning("Pipeline interrupted. Saved settings and validated checkpoints are retained; rerun the same command.")
+                return 130
         if args.run is not None:
             return report(locate(args.run), prepare_output=True)
         if args.config is not None:
