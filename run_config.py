@@ -159,6 +159,7 @@ def save_new_config(config, path):
     payload = json.dumps(config, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
     path.parent.mkdir(parents=True, exist_ok=True)
     resolve_path(config["paths"]["input_dir"], path).mkdir(parents=True, exist_ok=True)
+    resolve_path("input/genome", path).mkdir(parents=True, exist_ok=True)
     # Exclusive creation also guards races between two setup clients.
     with path.open("x", encoding="utf-8", newline="\n") as handle:
         handle.write(payload)
@@ -364,6 +365,8 @@ def prerequisite_issues(config, config_path=None):
             issues.append("reference.source.location: expected a directory: %s" % display_path(path, Path(config_path).resolve().parent if config_path else None))
         elif source["kind"] == "fasta" and not path.is_file():
             issues.append("reference.source.location: expected a file: %s" % display_path(path, Path(config_path).resolve().parent if config_path else None))
+        elif path.is_dir() and (path / ".genome-copy-incomplete").exists():
+            issues.append("reference.source.location: selected genome copy is incomplete")
         elif path.is_dir() and not any(child.is_file() for child in path.iterdir()):
             issues.append("reference.source.location: directory has no files")
     for key in ("chromosome_sizes", "cytobands"):

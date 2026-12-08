@@ -10,6 +10,7 @@ from run_config import (CHROMOSOMES, MOTIFS, ConfigError, resolve_path,
                         validate_config, validate_url, validation_notes, validate_motifs)
 from path_utils import require_relative
 import console_ui as ui
+from genome_inputs import discover_genomes, plan_reuse
 
 
 def section(title, role="section"):
@@ -99,7 +100,7 @@ def detect_source(location, path, input_fn):
     if local.is_dir():
         kind = "chromosome_directory"
     elif any(location.lower().endswith(suffix) for suffix in
-            (".fa", ".fasta", ".fna", ".txt", ".fa.gz", ".fasta.gz", ".fna.gz", ".txt.gz")):
+            (".fa", ".fasta", ".fna", ".txt", ".gz", ".zip")):
         kind = "fasta"
     else:
         selected = choice("Genome input location — confirm input type", "    The input type could not be determined from this location.",
@@ -111,27 +112,60 @@ def detect_source(location, path, input_fn):
     return {"kind": kind, "location": location}
 
 
-def source_question(reference, path, input_fn):
+def source_question(reference, path, input_fn, pending_imports=None):
     while True:
         known = suggestions(reference["species"], reference["assembly"])
         title = "04. Genome input location"
-        explanation = "    Select the suggested genome source, or enter your own path or URL."
+        current, previous = discover_genomes(path)
+        candidates = current + previous
+        explanation = ("    Select an existing genome input, a suggested genome URL, or enter your own path or URL.\n"
+                       "    Existing inputs are inspected in input/genome; identity/content verification is still required.\n")
+        if not current:
+            explanation += "\n    No genome FASTA files, compressed genome archives, or chromosome folders were detected in input/genome.\n"
+        if not previous:
+            explanation += "    No reusable genome inputs were detected in earlier workspace runs.\n"
+        options = []
+        for candidate in candidates:
+            prior = candidate["root"] != Path(path).resolve().parent
+            label = ("Reuse from earlier run " + candidate["root"].name if prior else "Use existing genome input")
+            label += "\n%s\n%s; %.2f MiB" % (candidate["relative"], candidate["description"], candidate["size"] / 1048576)
+            if prior:
+                label += "\nSelecting this copies it into this run's input/genome after you confirm Save."
+            options.append(label)
+        url_option = len(options) + 1 if known else None
         if known:
-            selected = choice(title, explanation,
-                ["Use the suggested UCSC genome URL for " + reference["assembly"] + "\n" + known["genome"],
-                 "Enter another local path or URL"], input_fn)
-            if selected == 1:
+            options.append("Use the suggested UCSC genome URL for " + reference["assembly"] + "\n" + known["genome"])
+        if options:
+            options.append("Enter another local path or URL")
+            selected = choice(title, explanation, options, input_fn, default=url_option)
+            if selected <= len(candidates):
+                source, plan = plan_reuse(candidates[selected - 1], path)
+                if plan is not None:
+                    if pending_imports is None:
+                        ui.error("Cross-run reuse requires setup's save step. Use guided setup to select this input.")
+                        continue
+                    pending_imports[:] = [plan]
+                elif pending_imports is not None:
+                    pending_imports.clear()
+                return source
+            if selected == url_option:
+                if pending_imports is not None:
+                    pending_imports.clear()
                 return {"kind": "url", "location": known["genome"]}
-        location = text_input(title if not known else "Genome input location — custom path or URL", """
+        location = text_input(title if not options else "Genome input location — custom path or URL",
+            (explanation + "\n" if not options else "") + """
             Enter one of the following:
 
-              • A local FASTA file, optionally compressed with gzip.
+              • A local FASTA file, optionally compressed with gzip or ZIP.
               • A folder containing separate chromosome sequence files.
               • A complete HTTP or HTTPS download URL.
 
+            Put downloaded genomes or prepared chromosome folders in input/genome
+            to make them available as numbered suggestions on a later setup.
+
             Examples:
-              input/hs1.fa.gz
-              input/chromosomes
+              input/genome/hs1.fa.gz
+              input/genome/chromosomes
               https://example.org/genome.fa.gz
 
             The example URL above only illustrates the format.
@@ -139,6 +173,8 @@ def source_question(reference, path, input_fn):
         try:
             source = detect_source(location, path, input_fn)
             if source:
+                if pending_imports is not None:
+                    pending_imports.clear()
                 return source
         except ConfigError as error:
             ui.error(str(error))
@@ -286,7 +322,8 @@ def summary(config, path):
         ui.warning(note)
 
 
-def guided_config(config, path, input_fn=input):
+def guided_config(config, path, input_fn=input, pending_imports=None):
+    pending_imports = [] if pending_imports is None else pending_imports
     section("NEW ANALYSIS — INPUT SETUP")
     body("""
         This form collects the settings for one analysis run.
@@ -318,7 +355,7 @@ def guided_config(config, path, input_fn=input):
     else:
         ref["assembly"] = text_input("03. Genome assembly", "    Enter the assembly name or accession.", input_fn)
     while True:
-        ref["source"] = source_question(ref, path, input_fn)
+        ref["source"] = source_question(ref, path, input_fn, pending_imports)
         if review_identity(ref, path, input_fn):
             break
     for asset in ("chromosome_sizes", "cytobands"):

@@ -9,6 +9,7 @@ from run_config import (ConfigError, load_config, new_template, prerequisite_iss
 from setup_form import choice, guided_config, section
 from path_utils import require_relative, filesystem_error, contained_path
 import console_ui as ui
+from genome_inputs import materialize_reuse
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 
@@ -48,8 +49,9 @@ def setup(workspace, path=None, interactive=False, input_fn=input):
     if path is not None:
         raise ConfigError("input: new runs choose their own input location; select a run ID to resume")
     config, destination = new_template(workspace, path)
+    pending_imports = []
     if interactive:
-        config = guided_config(config, destination, input_fn)
+        config = guided_config(config, destination, input_fn, pending_imports=pending_imports)
         if config is None:
             print("Setup cancelled. No input file was saved.")
             return 0
@@ -58,6 +60,13 @@ def setup(workspace, path=None, interactive=False, input_fn=input):
     reserve_output(persisted, destination)
     print(ui.styled("Settings saved successfully: input.json", "success"))
     print("Run ID: " + persisted["run"]["id"])
+    try:
+        for plan in pending_imports:
+            materialize_reuse(plan, destination)
+    except KeyboardInterrupt:
+        ui.warning("Genome copy interrupted. input.json was saved; the original genome is unchanged. "
+                   "Check this run's local genome input before continuing.")
+        return 130
     if not interactive:
         print("Review the template defaults and source selections before use.")
         print('Validate with: python main.py validate %s' % persisted["run"]["id"])

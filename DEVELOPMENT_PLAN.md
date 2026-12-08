@@ -95,6 +95,7 @@ workspace/
   <run-id>/
     input.json
     input/
+      genome/
     output/
       .run_identity.json
       run_manifest.json         # future effective configuration and provenance
@@ -219,6 +220,17 @@ species' assemblies. Genome type is inferred from location or confirmed when
 ambiguous. Recognised source identity and adjacent reports support mismatch
 review; sequence content validation is still M3 work. No live metadata fetch
 or reference download is performed during setup.
+
+Genome reuse refinement: question 04 lists candidates from input/genome in the
+current run and earlier canonical runs in the same workspace, with explicit
+empty-state text. Existing current-run files are selected directly. Earlier-run
+inputs are copied in bounded-memory blocks only after final Save, preserving
+run confinement and original data. Cancellation performs no copy. Candidates
+are preliminary header/format discoveries, not assembly-validated scientific
+artifacts. Future download and chromosome-preparation stages should write to
+input/genome (or its chromosome subfolder) so reuse can be offered. Add durable
+copy retry/checkpoints in the execution runner; this UI change does not add
+network downloading, ZIP extraction or genome analysis.
 
 Schema v3 stores annotation source choices, explicit identity reviews/overrides,
 and preparation history inside each workspace run. Previous layouts require

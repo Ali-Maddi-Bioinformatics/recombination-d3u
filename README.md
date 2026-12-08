@@ -225,6 +225,7 @@ workspace/
   <run-id>/
     input.json
     input/
+      genome/
     output/
       .run_identity.json
 ```
@@ -288,7 +289,33 @@ also remain inside the selected run. Invalid local paths in the form produce
 an explanation and repeat the question. Paths are not silently rewritten to
 another location. Source files supplied manually must already be placed inside
 that run; URLs remain complete HTTP(S) addresses. Setup itself does not copy
-or download genome data. On restart, select the existing run ID.
+external user paths or download genome data. Explicit earlier-run reuse is
+described below. On restart, select the existing run ID.
+
+Question 04 inspects `input/genome` and offers numbered choices for detected
+FASTA files, gzip-compressed FASTA, ZIP archives containing sequence-file names,
+and candidate chromosome folders with immediate FASTA files. Invalid/unreadable
+items and filesystem aliases are not offered. Inspection reads only small
+headers or archive metadata; it does not validate assembly identity, complete
+chromosome coverage, checksums, or ZIP extraction safety. Preparation in M3
+must still perform the full checks. If no usable inputs are detected, the form
+states that explicitly and shows relative-path and URL examples such as
+`input/genome/hs1.fa.gz` and `input/genome/chromosomes`.
+
+Earlier canonical run folders in the same workspace are also searched under
+their `input/genome` folder. Options show the origin run ID, its relative source,
+format and size. Selecting one schedules an independent copy into this run's
+`input/genome`, never a reference escaping into another run. Copying begins only
+after the final Save confirmation; cancellation creates no run/copy. It reads
+4 MiB blocks, reports progress, preserves original files, and never overwrites
+a destination. A source change after listing or during copying is rejected.
+Only detected FASTA files are imported from chromosome folders. Source-run
+provenance is recorded beside the copy; scientific identity remains unverified.
+This operation consumes disk space for the new copy. An interrupted copy keeps
+the saved configuration and reports that fact; partial folder copies carry an
+incomplete marker and are not offered for reuse. Downloading and extraction
+are still future preparation stages. A new empty run continues to default to
+its suggested UCSC URL; existing candidates can be selected explicitly.
 
 Console paths are run-relative (`input.json`, `input`, `output`), without
 revealing project or disk ancestry. The deployment `--workspace` option is
@@ -361,7 +388,7 @@ for invalid input/setup, `3` for valid settings with pending prerequisites,
 `130` for interrupted interactive setup.
 
 ```bash
-python -m unittest test_console_ui test_run_config test_setup_form test_run_workspace -v
+python -m unittest test_genome_inputs test_console_ui test_run_config test_setup_form test_run_workspace -v
 ```
 
 ### Retained legacy post-processing implementation
