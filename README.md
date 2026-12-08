@@ -33,7 +33,13 @@ Individual orientations are extracted separately. `colonies.py` then creates bot
 
 | File | Purpose | Interface |
 |---|---|---|
-| `main.py` | Current post-processing driver: creates a six-panel Circos batch and runs statistical analysis for a fixed result set. | CLI with two positional arguments |
+| `main.py` | Run configuration entry point and legacy driver for fixed-result-set Circos/statistical analysis. | Setup/validation commands selecting confined runs |
+| `run_config.py` | Provisional versioned input contract, stable run identity, path resolution, ownership checks, and prerequisite availability. | Standard-library API for CLI or form clients |
+| `config_cli.py` | Template creation, guided setup, and configuration validation through the console. | Dispatched by `main.py` |
+| `setup_form.py` | Approved numeric input form with conditional questions and identity mismatch review. | Called by configuration setup |
+| `reference_sources.py` | Human reference suggestions and conservative identification from provider URLs or adjacent assembly reports. | Standard-library library module |
+| `path_utils.py` | Relative public paths, internal path conversion, and filesystem error formatting without absolute filenames. | Shared path helpers |
+| `test_run_config.py` | Synthetic tests of M1 configuration and CLI behavior. | `python -m unittest test_run_config -v` |
 | `colonies.py` | Reads chromosome sequences, detects configured repeats, calculates inter-repeat distances, assigns colony identifiers, and writes motif-specific and integrated tables. | Import and call `process()` |
 | `circos_plot.py` | Calculates 1 Mb D3U density and creates per-signal and six-panel Circos plots. | Imported by `main.py` |
 | `statistics_analysis.py` | Builds complete bins, identifies chromosome-level density peaks, performs local Poisson and empirical tests, applies Benjamini-Hochberg correction, and annotates peaks. | Import and call `analyze()` |
@@ -208,29 +214,130 @@ This implementation should be distinguished from prose descriptions of the publi
 
 ## Running the analysis
 
-### Current `main.py` post-processing workflow
+### Run configuration setup (M1)
 
-The actual command-line interface accepts exactly two positional arguments:
-
-```text
-python main.py <genome_folder_address> <patterns_file_address>
-```
-
-The usage string printed by the code refers to `ColonyDetection.py`, but that file is not present; the executable is `main.py`.
-
-The active path in `main.py` does **not** run genome extraction because the call to `colonies.process()` is commented out. Instead, it:
-
-1. creates six Circos plots and the composite panel;
-2. analyzes the same six signal families statistically;
-3. prints the returned output paths.
-
-Both `main.py` and `circos_plot.py` currently hard-code:
+`main.py` creates and validates isolated runs using the Python standard
+library. It does not yet execute the scientific pipeline. New runs use this
+layout, without project-level input/output folders:
 
 ```text
-Results_Set_2026_11_01_23_42_29
+workspace/
+  <run-id>/
+    input.json
+    input/
+    output/
+      .run_identity.json
 ```
 
-That result set, its integrated D3U maps, and its genome-details files must already exist below the supplied genome folder. The second positional pattern-file argument remains mandatory but is not used by the active plotting/statistical path.
+```bash
+# Create a new template with approved human defaults.
+python main.py init
+
+# Complete the numeric input form.
+python main.py init --interactive
+
+# Read-only validation by the ID printed after setup.
+python main.py validate <run-id>
+
+# Reload an existing run and reserve/verify its output folder.
+python main.py --run <run-id>
+
+# Optional deployment workspace inside the project.
+python main.py init --workspace workspace/testing
+python main.py --workspace workspace/testing validate <run-id>
+```
+
+No arguments in a terminal offers template or guided setup. Each new run
+receives a stable UTC millisecond timestamp and unique suffix. Declining save
+creates no run files; setup never overwrites an existing input. The output
+ownership marker is not a scientific completion marker. Missing references
+are reported separately from invalid settings. `validate` is read-only.
+
+All local configuration values and examples are relative to the selected run
+folder, which contains `input.json`. Defaults are `input` and `output`; genome
+examples are `input/hs1.fa.gz` and `input/chromosomes`. Annotation examples are
+`input/Human_Genome_Chromosomes_length.csv` and `input/Human_Cytobands.tsv`.
+Custom output paths such as `output/figures` stay inside the same run.
+
+Parent-directory segments, absolute paths, drive-qualified paths, UNC paths,
+and home shortcuts are rejected. Resolved symlink/junction destinations must
+also remain inside the selected run. Invalid local paths in the form produce
+an explanation and repeat the question. Paths are not silently rewritten to
+another location. Source files supplied manually must already be placed inside
+that run; URLs remain complete HTTP(S) addresses. Setup itself does not copy
+or download genome data. On restart, select the existing run ID.
+
+Console paths are run-relative (`input.json`, `input`, `output`), without
+revealing project or disk ancestry. The deployment `--workspace` option is
+project-relative and cannot escape the project. `--config` can still select
+an existing input.json inside the configured workspace, but a new run's
+configuration location is generated automatically. Run/configuration links
+cannot redirect selection to another folder. Scientific APIs below are legacy
+implementation references; their former two-path main.py dispatch is disabled
+so it cannot bypass run selection. Existing legacy datasets are untouched.
+
+Guided setup contains 21 questions in seven sections, with numbered options,
+explicit `Default:` labels and conditional custom-value questions. Numeric
+examples match defaults, including 600 DPI. New configurations select human,
+hs1, its UCSC genome and annotation sources, all 25 human chromosomes, all 12
+D3U motifs, and CENP-B enabled. Other species can be recorded with a manual
+assembly/chromosome list, but scientific analysis is supported for humans only.
+
+Source identity may be identified from recognised UCSC/NCBI resource URLs or
+one adjacent assembly report inside the run (up to 1 MB). A filename alone is
+not evidence of species/assembly. Mismatches offer explicit numeric choices
+and record overrides. Unknown identities remain unverified. Setup makes no
+network requests or sequence scans; M3 must verify resource availability and
+actual sequence/annotation compatibility. Local metadata links cannot escape
+the run. The review shows chosen values and paths before saving.
+
+New configurations use schema version 3:
+
+| Field | Meaning |
+|---|---|
+| `schema_version` | Integer `3`; older layouts require explicit migration |
+| `run` | Generated `id` matching the run folder, optional `title`, ISO `created_at` |
+| `paths` | `input_dir` is `input`; `output_dir` defaults to `output`, separate from input |
+| `reference.source` | `{kind, location}`: `fasta`, `chromosome_directory`, or `url` |
+| `reference.chromosome_sizes` | `{kind, location}`: `url`, `local`, or `calculate` (null location) |
+| `reference.cytobands` | `{kind, location}`: `url`, `local`, or `deferred` (null location) |
+| `reference.verification` | Species/assembly records with `status`, `selected`, `reported`, `evidence` |
+| `reference.history` | Successful preparation records with `asset`, `previous`, `current`, `validated_at` |
+| `chromosomes`, `motifs` | Selected chromosome names and D3U expressions |
+| `analysis` | Bin size, local background, annotation radii and alpha |
+| `outputs` | Requested D3U exports, statistics, Circos, formats and DPI |
+| `optional_analyses` | Boolean `cenp_b`, enabled by default |
+
+Unknown fields, duplicate JSON keys, invalid numbers and escaping paths are
+rejected. Moving the entire run folder (keeping its ID) preserves its internal
+relative paths. Old source data, configurations and results are not silently
+moved, migrated or regenerated. The Git ignore rule excludes `workspace/`.
+
+Future preparation stages can call
+`run_config.record_prepared_reference(input_file, asset, local_path, kind=..., validator=...)`.
+The artifact must be inside this run and pass the required stage content
+validator before an atomic input update. Downloaded genomes become local
+`fasta` sources; split genomes become `chromosome_directory`. Prepared lengths
+and cytobands become local sources too. Updates preserve run identity and
+original-source history. Failure leaves input unchanged; identical updates do
+not duplicate history. M2/M3 still need to implement stages, checkpoints and
+scientific validation; this hook does not perform downloads or analysis.
+
+Exit statuses: `0` for successful setup/validation with available paths, `2`
+for invalid input/setup, `3` for valid settings with pending prerequisites,
+`130` for interrupted interactive setup.
+
+```bash
+python -m unittest test_run_config test_setup_form test_run_workspace -v
+```
+
+### Retained legacy post-processing implementation
+
+`main.legacy_main()` retains the former fixed-result Circos/statistical
+workflow for later integration. It uses `Results_Set_2026_11_01_23_42_29`;
+extraction remains commented out. It is not dispatched by the public CLI.
+The remaining scientific API/output descriptions document the existing
+engines, not the new run layout or a fully integrated pipeline.
 
 ### Repeat extraction API
 
@@ -410,7 +517,7 @@ The current source does not implement every analysis described in the papers, in
 
 ## Data availability
 
-The Git configuration excludes `input/` and `output/`. Reference genomes, local result sets, large integrated CSV files, figures, and supplementary or processed datasets are therefore not part of the tracked source tree. Obtain GRCh38.p14 from an authoritative reference-genome provider and obtain publication-associated supplementary data through the articles or their data-availability statements.
+The Git configuration excludes `workspace/` and historical `input/` and `output/` folders. Reference genomes, local result sets, large integrated CSV files, figures, and supplementary or processed datasets are therefore not part of the tracked source tree. Obtain GRCh38.p14 from an authoritative reference-genome provider and obtain publication-associated supplementary data through the articles or their data-availability statements.
 
 Do not assume that a local `input/` directory is distributed with a clone of this repository.
 

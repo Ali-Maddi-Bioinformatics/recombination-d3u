@@ -1,0 +1,129 @@
+"""Console adapter for run configuration. Scientific modules do not prompt."""
+
+import argparse
+import sys
+from pathlib import Path
+
+from run_config import (ConfigError, load_config, new_template, prerequisite_issues,
+                        reserve_output, save_new_config, validate_config, RUN_ID_PATTERN)
+from setup_form import choice, guided_config, section
+from path_utils import require_relative, filesystem_error, contained_path
+
+PROJECT_ROOT = Path(__file__).resolve().parent
+
+
+class ConsoleParser(argparse.ArgumentParser):
+    def error(self, message):
+        # argparse otherwise echoes arbitrary invalid path arguments verbatim.
+        if "invalid choice:" in message or "unrecognized arguments:" in message:
+            message = "invalid command or argument; use --help for available options"
+        super().error(message)
+
+
+def report(path, prepare_output=False):
+    stored = load_config(path)
+    config = validate_config(stored, path)
+    if prepare_output:
+        reserve_output(config, path)
+    section("INPUT VALIDATION")
+    print("Configuration valid. The saved settings passed validation.")
+    print("Run ID:\n  %s\nInput file:\n  %s\nOutput folder:\n  %s" %
+          (config["run"]["id"], "input.json", stored["paths"]["output_dir"]))
+    issues = prerequisite_issues(config, path)
+    for issue in issues:
+        print("Reference preparation pending: " + issue)
+    if not issues:
+        print("Reference paths are available. Sequence content verification is pending.")
+    print("Setup complete. Scientific analysis has not started yet.")
+    return 3 if issues else 0
+
+
+def setup(workspace, path=None, interactive=False, input_fn=input):
+    if path is not None:
+        raise ConfigError("input: new runs choose their own input location; select a run ID to resume")
+    config, destination = new_template(workspace, path)
+    if interactive:
+        config = guided_config(config, destination, input_fn)
+        if config is None:
+            print("Setup cancelled. No input file was saved.")
+            return 0
+    save_new_config(config, destination)
+    persisted = load_config(destination)
+    reserve_output(persisted, destination)
+    print("Settings saved successfully: input.json\nRun ID: " + persisted["run"]["id"])
+    if not interactive:
+        print("Review the template defaults and source selections before use.")
+        print('Validate with: python main.py validate %s' % persisted["run"]["id"])
+        return 0
+    return report(destination, prepare_output=True)
+
+
+def missing_input_menu(workspace, path=None, input_fn=input):
+    section("SET UP A NEW RUN")
+    selected = choice("How would you like to provide the inputs?", "", [
+        "Create an input.json template to edit yourself",
+        "Answer guided questions and save input.json"], input_fn)
+    return setup(workspace, path, selected == 2, input_fn)
+
+
+def main(argv=None):
+    def relative_argument(value):
+        try:
+            return Path(require_relative(value))
+        except ValueError as error:
+            raise argparse.ArgumentTypeError(str(error)) from None
+    parser = ConsoleParser(description="Run setup and input validation.")
+    parser.add_argument("--run", help="Select an existing run ID and reserve/verify its output folder.")
+    parser.add_argument("--config", type=relative_argument, help="Existing input.json inside the configured workspace.")
+    parser.add_argument("--workspace", type=relative_argument, default=Path("workspace"),
+                        help="Workspace location inside the project; default: workspace.")
+    commands = parser.add_subparsers(dest="command")
+    init = commands.add_parser("init", help="Create a template, or ask guided questions.")
+    init.add_argument("--workspace", type=relative_argument, default=None, dest="init_workspace",
+                      help="Workspace location inside the project; default: workspace.")
+    init.add_argument("--interactive", action="store_true")
+    validate = commands.add_parser("validate", help="Validate without prompting or writing files.")
+    validate.add_argument("run_id", help="Existing run ID (or an input.json path inside the workspace).")
+    args = parser.parse_args(argv)
+    try:
+        if sum((args.config is not None, args.run is not None, args.command is not None)) > 1:
+            raise ConfigError("CLI: select one run or one command")
+        workspace = contained_path(str(getattr(args, "init_workspace", None) or args.workspace), PROJECT_ROOT)
+
+        def locate(selector):
+            value = require_relative(selector)
+            if RUN_ID_PATTERN.fullmatch(value):
+                lexical = workspace / value / "input.json"
+            else:
+                lexical = Path.cwd() / value
+                if workspace not in lexical.parents:
+                    lexical = workspace / value
+            if (lexical.name != "input.json" or lexical.parent.parent != workspace
+                    or not RUN_ID_PATTERN.fullmatch(lexical.parent.name)):
+                raise ConfigError("input: select a run ID inside the configured workspace")
+            path = contained_path(lexical.relative_to(workspace).as_posix(), workspace)
+            if path != lexical:
+                raise ConfigError("input: a run or configuration link cannot redirect to another location")
+            return path
+        if args.command == "init":
+            if args.interactive and not sys.stdin.isatty():
+                raise ConfigError("setup: guided mode requires a terminal; use a template or input file")
+            return setup(workspace, interactive=args.interactive)
+        if args.command == "validate":
+            return report(locate(args.run_id))
+        if args.run is not None:
+            return report(locate(args.run), prepare_output=True)
+        if args.config is not None:
+            return report(locate(str(args.config)), prepare_output=True)
+        if not sys.stdin.isatty():
+            raise ConfigError("input: supply --run RUN_ID, validate RUN_ID, or init; interactive input is unavailable")
+        return missing_input_menu(workspace)
+    except (ConfigError, OSError, ValueError) as error:
+        print("Input error: %s" % (filesystem_error(error) if isinstance(error, OSError) else str(error)), file=sys.stderr)
+        return 2
+    except RuntimeError:
+        print("Input error: filesystem link cannot be resolved inside the run.", file=sys.stderr)
+        return 2
+    except (EOFError, KeyboardInterrupt):
+        print("\nSetup cancelled. No input file was saved.", file=sys.stderr)
+        return 130

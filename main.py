@@ -1,17 +1,9 @@
 import sys
 
-import circos_plot
-import statistics_analysis
-import colonies
-
-if __name__ == '__main__':
-    if len(sys.argv) != 3:
-        print(F"Number of argument is {len(sys.argv)}")
-        print("Usage: python ColonyDetection.py <The genome folder address> <Input file address>")
-        sys.exit(1)
-
-    genome_folder_address = sys.argv[1]
-    primary_patterns_file_address = sys.argv[2]
+def legacy_main(genome_folder_address, primary_patterns_file_address):
+    """Existing post-processing interface, retained during the M1 transition."""
+    import circos_plot
+    import statistics_analysis
 
     # str_map_file_address = sys.argv[1]
     # target_str_core = sys.argv[2]
@@ -49,3 +41,15 @@ if __name__ == '__main__':
     )
 
     print(stats_outputs)
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    # Public execution now selects a confined workspace run. The old scientific
+    # implementation remains available for the later migration, without CLI dispatch.
+    from config_cli import main as configuration_main
+    return configuration_main(argv)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -4,8 +4,8 @@ For current functionality, inputs, outputs, and usage, see [README.md](README.md
 
 ## Unified pipeline roadmap (design draft, 2026-12-06)
 
-This document records the proposed redesign for review. It does not describe an
-implemented CLI or authorize implementation of the milestones below. Before
+This document records the redesign and milestone status. Except for M1 as
+described below, it does not describe implemented behavior. Before
 each milestone, agree its inputs, behavior, validation, and completion criteria
 with the project owner; implement that milestone only after approval. Update
 this roadmap as decisions are approved and work is completed.
@@ -19,18 +19,19 @@ pipeline must be decided, rather than automatically required.
 
 ### Current implementation versus target behavior
 
-- The current entry point runs plotting and statistics against the fixed
-  `Results_Set_2026_11_01_23_42_29`; extraction is commented out.
+- The legacy entry point runs plotting and statistics against the fixed
+  `Results_Set_2026_11_01_23_42_29`; extraction is commented out. M1 adds
+  independent configuration setup/validation commands without running analysis.
 - Outputs currently live inside the input dataset. The target separates
   run inputs from generated outputs and removes hard-coded result paths.
 - Sequence extraction, colony assignment, and downstream CSV schemas are
   coupled. D3U extraction and its consumers must become independent of colony
   fields before the manuscript branch removes colony functionality.
-- The current checkout is `pro_feature_app_develop`; the other local branch is
-  `master`. There is currently no local branch named `main`. References to
-  "main" below mean the eventual integration branch, whose actual name must be
-  agreed before branch operations. This plan does not authorize branch creation, checkout, or merge; those
-  operations require agreement at the relevant milestone.
+- Shared development continues on `pro_feature_app_develop`, as confirmed by
+  the owner. Discuss branch names and integration strategy only at the D3U/
+  colony separation milestone. References to "main" below mean the eventual
+  integration branch. This plan does not authorize branch creation, checkout,
+  or merge; those operations require agreement at the relevant milestone.
 
 ### Branch strategy and preservation of colony work
 
@@ -57,8 +58,8 @@ pipeline must be decided, rather than automatically required.
    merge does not automatically restore the preserved code. This approach
    reduces conflict scope but cannot guarantee a conflict-free merge.
 
-Git preserves source history, not ignored scientific datasets. `input/` and
-`output/` are excluded from Git. Preserve existing colony artifacts with their
+Git preserves source history, not ignored scientific datasets. `workspace/`
+and historical `input/` and `output/` folders are excluded from Git. Preserve existing colony artifacts with their
 input identity, parameters, coordinate conventions, and producing revision;
 do not delete or relocate them as part of branch separation without an agreed
 data migration. Reuse is valid only when their scientific inputs and method
@@ -67,15 +68,15 @@ change. No real-genome regeneration is planned during the infrastructure work.
 
 ### One persisted input contract for CLI and a future web form
 
-Proposed format: UTF-8 `input.json`, rather than an unstructured `input.txt`.
+M1 format: UTF-8 `input.json`, rather than an unstructured `input.txt`.
 JSON gives the CLI and a future web form the same typed, versioned contract
-without an extra parser dependency. The filename and final schema remain
-subject to milestone M1 approval.
+without an extra parser dependency. M1 behavior was approved; the field layout
+is provisional and explicitly remains open for critique after implementation.
 
 - With an existing input file, load and validate it before executing stages.
 - If it is absent in an interactive terminal, offer either template creation
-  or guided questions. Template creation writes a clearly incomplete file,
-  lists required fields, and stops before analysis. Guided setup also writes
+  or guided questions. Template creation writes the approved defaults,
+  reserves output ownership, and stops before analysis. Guided setup also writes
   the file first; execution then reloads and validates that persisted file.
 - A web form produces the same file and invokes the same non-interactive
   runner. Analysis functions must not call `input()` or depend on a terminal.
@@ -87,34 +88,36 @@ subject to milestone M1 approval.
   Define path resolution relative to the configuration file and distinguish
   local paths from URLs. Validate required fields and incompatible choices.
 
-Proposed layout (illustrative, not created yet):
+Run layout (M1); future stage artifact subfolders remain illustrative:
 
 ```text
-input/
-  run_20261206T120000123Z_<unique-suffix>/
+workspace/
+  <run-id>/
     input.json
-    references/                 # acquired or explicitly supplied inputs
-output/
-  run_20261206T120000123Z_<unique-suffix>/
-    run_manifest.json           # effective configuration and provenance
-    state.json                  # stage/checkpoint records
-    logs/
-    prepared_inputs/            # generated decompressed/split reference files
-    genome_details/
-    d3u/
-    plots/
-    statistics/
-    publication/
+    input/
+    output/
+      .run_identity.json
+      run_manifest.json         # future effective configuration and provenance
+      state.json                # future stage/checkpoint records
+      logs/
+      prepared_inputs/
+      genome_details/
+      d3u/
+      plots/
+      statistics/
+      publication/
 ```
 
-Interpret "output" as a directory containing multiple artifacts, not one
-`output.txt`; confirm this interpretation in M1. Generate a UTC timestamp with
+Use "output" as a directory containing multiple artifacts, not one
+`output.txt`. Generate a UTC timestamp with
 milliseconds and a collision-resistant suffix once during setup, and persist
-the run ID and resolved input/output paths in the input file. Resuming must
+the run ID and relative input/output paths in the input file. Resuming must
 reuse them; it must not create another timestamped run automatically. A new
 run is an explicit action. Do not copy multi-gigabyte references unnecessarily:
-allow explicit existing reference paths and record their identity. Final
-directory names, copy policy, and collision handling are M1 decisions.
+use files already inside this run and record their identity. Acquisition/import
+of external datasets must be an explicit future preparation operation. Final
+directory names and collision handling are implemented by M1 as documented in
+README. Remaining artifact subdirectories and execution state belong to M2+.
 
 ### Complete stage inventory and dependencies
 
@@ -191,9 +194,53 @@ counts, and worker limits. A skipped stage should explain why it was skipped.
 
 ### Implementation milestones and approval gates
 
-All milestones below are pending. Documentation of this roadmap is the only
-change made at this point. Each milestone is reviewed and approved separately;
-commits and branch operations are not implied by implementation approval.
+M1 is implemented for owner critique; the remaining milestones are pending.
+Each milestone is reviewed and approved separately; commits and branch
+operations are not implied by implementation approval.
+
+M1 provides a standard-library configuration API, template and guided setup,
+stable run locations, output ownership checks, and read-only validation. It
+does not launch scientific stages. Legacy scientific code remains available
+for later integration, but its old two-path CLI dispatch is disabled. Field names and grouping are provisional at the
+owner's request. Validation uses small temporary fixtures; no real-genome scan
+is authorized or performed for this milestone. See README for the implemented
+commands, field contract, and exit statuses. M2 must add durable execution state
+and recovery; the M1 ownership marker does not represent stage completion.
+
+M1 form approved on 2026-12-08: 21 questions in seven sections, numeric options
+with custom-value subquestions, explicit defaults, and a readable final review.
+Default species is human, assembly hs1, matching provider sources are suggested,
+and CENP-B defaults to enabled. Custom numeric examples use default values.
+Nonhuman identity may be recorded but requires manual assembly/chromosomes and
+remains blocked for scientific execution. The form does not discover other
+species' assemblies. Genome type is inferred from location or confirmed when
+ambiguous. Recognised source identity and adjacent reports support mismatch
+review; sequence content validation is still M3 work. No live metadata fetch
+or reference download is performed during setup.
+
+Schema v3 stores annotation source choices, explicit identity reviews/overrides,
+and preparation history inside each workspace run. Previous layouts require
+explicit migration; they are never silently moved. The preparation
+update hook validates a local artifact via a required stage callback before
+atomically updating input.json, preserves original sources in history, and
+keeps run identity/paths stable. M2/M3 must call it after successful download,
+splitting, or annotation preparation, then use local artifacts on later runs.
+Completed checkpoints still require validity checks; a local path alone is not
+proof of completion. Review remote annotation availability and full assembly
+compatibility in M3, and apply the same explicit mismatch policy to evidence
+discovered there. Retain all owner-approved wording and removed sentences.
+
+Run-confinement requirement supersedes the earlier split input/output layout.
+All run-local inputs, examples, configuration, console output, metadata evidence
+and ownership/history records are relative to workspace/<run-id>, containing
+input.json, input/ and output/. No parent segments are accepted or displayed.
+Reject absolute, UNC, drive-qualified and home paths, and resolve filesystem
+links to check containment. Prompt for an alternative rather than rewriting
+an escaping path. CLI selection uses run IDs; configuration selection cannot
+leave the deployment workspace or redirect to another run through a link.
+Absolute resolution is internal only; HTTP(S) URLs are unchanged. M2/M3 logs,
+artifact generation and web-facing events must preserve this rule. Keep
+historical data intact and require explicit migration/import for older layouts.
 
 | Milestone | Scope to agree before implementation | Completion evidence |
 |---|---|---|
