@@ -40,7 +40,7 @@ def report(path, prepare_output=False, show_notes=True):
     for issue in issues:
         ui.warning("Reference preparation pending: " + issue)
     if not issues:
-        print("Reference paths are available. Sequence content verification is pending.")
+        print("Reference paths are available. Use run to check preparation state and file integrity.")
     print("Setup complete. Scientific analysis has not started yet.")
     return 3 if issues else 0
 
@@ -100,7 +100,9 @@ def main(argv=None):
     init = commands.add_parser("init", help="Create a template, or ask guided questions.")
     init.add_argument("--workspace", type=relative_argument, default=None, dest="init_workspace",
                       help="Workspace location inside the project; default: workspace.")
-    init.add_argument("--interactive", action="store_true")
+    modes = init.add_mutually_exclusive_group()
+    modes.add_argument("--interactive", action="store_true")
+    modes.add_argument("--demo", action="store_true", help="Create a tiny synthetic local reference; no downloads.")
     init.add_argument("--color", choices=("auto", "always", "never"), default=None, dest="init_color",
                       help="Console colors: auto, always, or never.")
     validate = commands.add_parser("validate", help="Validate without prompting or writing files.")
@@ -132,6 +134,16 @@ def main(argv=None):
                 raise ConfigError("input: a run or configuration link cannot redirect to another location")
             return path
         if args.command == "init":
+            if args.demo:
+                from reference_demo import create_demo
+                config, path = create_demo(workspace)
+                print("Tiny synthetic M3 reference created. These are test sequences, not biological reference data.")
+                print("Run ID: " + config["run"]["id"])
+                command = "python main.py "
+                if workspace != PROJECT_ROOT / "workspace":
+                    command += "--workspace " + workspace.relative_to(PROJECT_ROOT).as_posix() + " "
+                print("Run with: " + command + "run " + config["run"]["id"])
+                return 0
             if args.interactive and not sys.stdin.isatty():
                 raise ConfigError("setup: guided mode requires a terminal; use a template or input file")
             return setup(workspace, interactive=args.interactive)
@@ -139,12 +151,44 @@ def main(argv=None):
             return report(locate(args.run_id))
         if args.command == "run":
             from pipeline_runner import Runner
-            from pipeline_stages import stages_for
+            from pipeline_stages import reference_stages_for
             path = locate(args.run_id)
             stored = load_config(path)
             section("PIPELINE — CHECK AND RESUME")
+            progress_width = [0]
 
             def show(event):
+                if event["action"] == "PROGRESS":
+                    done, total = event["completed"], event["total"]
+                    details = ""
+                    if done is not None:
+                        if event["unit"] == "bytes":
+                            def byte_size(value):
+                                if value < 1024:
+                                    return "%d B" % value
+                                return "%.1f KiB" % (value / 1024) if value < 1048576 else "%.1f MiB" % (value / 1048576)
+                            details = " | " + byte_size(done)
+                            if total:
+                                details += " / %s (%.1f%%)" % (byte_size(total), min(100, 100 * done / total))
+                        else:
+                            details = " | %s%s %s" % (format(done, ","), (" / " + format(total, ",")) if total else "", event["unit"])
+                            if total:
+                                details += " (%.1f%%)" % min(100, 100 * done / total)
+                        if event["unit"] == "bytes" and event["rate_per_second"] > 0:
+                            details += " | %.1f MiB/s" % (event["rate_per_second"] / 1048576)
+                        if event["remaining_seconds"] is not None and event["elapsed_seconds"] >= 2:
+                            minutes, seconds = divmod(event["remaining_seconds"], 60)
+                            details += " | ETA %dm %02ds" % (minutes, seconds)
+                    label = "%s | %s%s" % (event["stage_id"], event["reason"], details)
+                    if sys.stdout.isatty():
+                        print("\r" + label.ljust(progress_width[0]), end="", flush=True)
+                        progress_width[0] = len(label)
+                    else:
+                        print(label, flush=True)
+                    return
+                if progress_width[0]:
+                    print()
+                    progress_width[0] = 0
                 if event["action"] == "SUMMARY":
                     summary = event["counts"]
                     print("\nCompleted: {completed} | Reused: {reused} | Blocked: {blocked} | "
@@ -154,12 +198,14 @@ def main(argv=None):
                     return
                 label = "%s%s — %s" % ((event["stage_id"] + " | ") if event["stage_id"] else "",
                                          event["action"], event["reason"])
+                if event["action"].startswith("UNIT_") and event.get("unit"):
+                    label += " [" + event["unit"] + "]"
                 style = "error" if event["state"] == "failed" else "warning" if event["state"] in (
                     "blocked", "interrupted", "stale") else "success" if event["state"] == "completed" else "section"
                 print(ui.styled("\n" + label, style), flush=True)
 
             try:
-                return Runner(path, stages_for, on_event=show,
+                return Runner(path, lambda c: reference_stages_for(c, path.parent), on_event=show,
                               verify_inputs=args.verify_inputs).run()
             except KeyboardInterrupt:
                 ui.warning("Pipeline interrupted. Saved settings and validated checkpoints are retained; rerun the same command.")

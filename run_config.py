@@ -356,7 +356,7 @@ def prerequisite_issues(config, config_path=None):
                 issues.append("reference.%s: source reports %s; identity review is required" % (field, reported))
     source = config["reference"]["source"]
     if source["kind"] == "url":
-        issues.append("reference.source: download/preparation is pending (M3); no network request made")
+        issues.append("reference.source: download/preparation is pending; no network request is made by validation")
     else:
         path = Path(source["location"])
         if not path.exists():
@@ -471,11 +471,13 @@ def record_prepared_reference(config_path, asset, location, *, kind="local", val
     if not (local.is_dir() if kind == "chromosome_directory" else local.is_file()):
         raise ConfigError("reference: prepared artifact does not exist or has the wrong type")
     lock = path.with_name(path.name + ".update.lock")
-    # Serialise writers. A stale lock is investigated rather than overwritten.
-    descriptor = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    # OS locking releases automatically after termination, including during updates.
+    # Local import avoids a module initialization cycle with the stage runner.
+    from pipeline_runner import run_lock
+    manager = run_lock(lock)
+    manager.__enter__()
     temporary = None
     try:
-        os.close(descriptor)
         original_bytes = path.read_bytes()
         config = load_config(path)
         validate_config(config, path)
@@ -506,4 +508,4 @@ def record_prepared_reference(config_path, asset, location, *, kind="local", val
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
-        lock.unlink()
+        manager.__exit__(None, None, None)

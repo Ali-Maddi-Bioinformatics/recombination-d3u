@@ -4,7 +4,7 @@ For current functionality, inputs, outputs, and usage, see [README.md](README.md
 
 ## Unified pipeline roadmap (design draft, 2026-12-06)
 
-This document records the redesign and milestone status. Except for M1/M2 as
+This document records the redesign and milestone status. Except for M1-M3 as
 described below, it does not describe implemented behavior. Before
 each milestone, agree its inputs, behavior, validation, and completion criteria
 with the project owner; implement that milestone only after approval. Update
@@ -44,8 +44,8 @@ record the relevant settings, input identities, upstream completion IDs, method
 version, checkpoint coverage and artifact hashes using run-relative paths.
 
 The new `run <run-id>` command persists execution state separately from input.
-Only S00 has an implemented adapter. S01 explains that acquisition/preparation
-requires M3; consumers are blocked and unrequested branches disabled. No legacy
+At the M2 acceptance point, only S00 had an implemented adapter; M3 below
+adds S01-S03. Later consumers are blocked and unrequested branches disabled. No legacy
 scientific stage is invoked. `validate` and the earlier `--run` flag retain
 their setup-only behavior. Scientific stage adapters, download retry and
 per-chromosome scientific validators remain work for their later milestones.
@@ -59,10 +59,54 @@ cross-process lock exclusion. The combined M1/M2 suite has 92 tests: 91 passed
 and one filesystem-link privilege test skipped on Windows. No real-genome
 analysis was performed. No commit is implied by implementation approval.
 
-M2 is ready for owner review. Next is M3: agree reference download/storage,
-archive and FASTA preparation, chromosome selection/naming, length/cytoband
-validation, unit checkpoints, and atomic updates to `input.json` before
-implementing S01-S03. Existing scientific results remain untouched.
+M2 was accepted and committed as `7745d16`. Existing scientific results remain
+untouched.
+
+### M3 implementation and acceptance (2026-12-08)
+
+Owner authorized implementation with dynamic progress, small synthetic tests
+first, and the original genome download only as the final acceptance step of
+this phase. No D3U, CENP-B or colony scan is authorized by this reference test.
+
+Implemented S01 genome acquisition, S02 streaming chromosome preparation and
+S03 annotation acquisition/normalization and compatibility checks. A Python
+standard-library implementation replaces the need to launch the external Java
+decomposition utility in this pipeline; the legacy utility is not modified.
+Per-chromosome checkpoints, durable partial HTTP transfers with validator/range
+checks, provider MD5 for recognised UCSC genome URLs, SHA-256 receipts, and
+atomic original-source-preserving `input.json` updates are integrated with M2.
+Stage finalization repairs interrupted input updates on reuse. Input-update
+locking now releases with the OS process rather than leaving an exclusive
+creation lock after a crash. Changing only annotations preserves genome stages.
+
+Progress includes bytes/known totals, rate and ETA for transfers, sequence bases,
+selected chromosome counts and long integrity checks. Terminal output updates
+in place; redirected logs receive throttled lines and structured measurements.
+`init --demo` creates a reproducible tiny synthetic run requiring no network.
+
+The small-fixture suite covers local/gzip/ZIP/folder inputs, bounded-memory
+unwrapped FASTA, aliases, duplicates, empty/invalid/truncated records, missing
+chromosomes, size mismatch, cytoband overlap/bounds/coverage, mitochondrial-only
+selection, original-source history, changed selections, independent annotation
+invalidation, corruption repair, interruption recovery before input updates,
+HTTP resume/restart/error paths, changed adjacent metadata, and provider checksum
+mismatch. A persisted demo run was executed twice: S00-S03 completed, then all
+four were reused with no network. Live UCSC metadata also passed parsing and
+bounds checks: 25 chromosome lengths, 862 cytoband intervals, no out-of-bounds
+intervals; chrM appropriately has no cytobands. These are reference-format
+checks, not a full-genome acceptance result.
+
+Final combined local suite: 120 tests, 119 passed and one skipped because
+Windows did not grant filesystem-link creation privileges. `git diff --check`
+passed. The demo remains in the ignored workspace for owner acceptance.
+
+After the synthetic checks passed, the authorized final full hs1 download was
+requested through the execution permission gate. That request was rejected by
+the user before the command started. No full genome was downloaded and the
+original run's configuration/state was not changed. Full-reference transfer,
+provider-checksum comparison, large FASTA preparation and actual network
+interruption/resume remain unverified. M3 implementation is ready for review,
+but its full-data acceptance step is pending renewed execution permission.
 
 ### Branch strategy and preservation of colony work
 
@@ -227,7 +271,9 @@ counts, and worker limits. A skipped stage should explain why it was skipped.
 
 ### Implementation milestones and approval gates
 
-M1 is accepted. M2 is implemented for owner review; M3 onward remain pending.
+M1/M2 are accepted. M3 is implemented; small-data checks pass and full-data
+acceptance remains pending as recorded above;
+M4 onward remain pending.
 Each milestone is reviewed and approved separately; commits and branch
 operations are not implied by implementation approval.
 
@@ -308,7 +354,7 @@ the interactive save; standalone validation still reports its final notes.
 |---|---|---|
 | M1 | Input schema/format, template and wizard behavior, stable run layout, configuration/path validation | Both setup routes produce the same validated file; reload preserves run paths; incomplete templates cannot start analysis |
 | M2 (implemented; review pending) | Shared runner, dependency graph, states, event reporting, integrity policy, safe writes, interrupted-run recovery | Synthetic DAGs demonstrate reuse, missing/corrupt output detection, targeted invalidation, checkpoint recovery and OS writer locking |
-| M3 | Reference acquisition and FASTA preparation (S01-S03), external Java integration or Python replacement, manual-input handling | Small FASTA fixtures validate decompression, selection, names, duplicates, reference compatibility, and resume |
+| M3 (implemented; acceptance in progress) | Reference acquisition and FASTA preparation (S01-S03), Python replacement, manual-input handling | Small FASTA fixtures and loopback HTTP validate preparation/recovery; final authorised full-reference download follows successful synthetic checks |
 | M4 | Extract D3U logic from colony code (S04-S05); agree coordinates, overlap handling, output schemas, and checkpoints | Hand-checkable sequences establish approved scientific behavior; no unapproved real-genome scan |
 | M5 | Preserve source/data evidence and create the two analysis branches; remove colony code from D3U branch | D3U modules run without colony imports/fields; preserved colony source and data inventory remain available |
 | M6 | Shared binning and D3U statistics (S06-S07); agree BH family, local background, chromosome policy, and annotation definitions | Synthetic boundary, zero-bin, short-final-bin, peak, and FDR checks match approved rules |

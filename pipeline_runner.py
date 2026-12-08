@@ -5,6 +5,7 @@ import json
 import os
 import re
 import tempfile
+import time
 import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -27,11 +28,15 @@ def digest(value):
                                      allow_nan=False).encode()).hexdigest()
 
 
-def file_digest(path):
+def file_digest(path, progress=None):
     result = hashlib.sha256()
+    done = 0
     with path.open("rb") as source:
         for block in iter(lambda: source.read(4 * 1024 * 1024), b""):
             result.update(block)
+            done += len(block)
+            if progress is not None:
+                progress(done)
     return result.hexdigest()
 
 
@@ -105,6 +110,7 @@ class Stage:
     inputs: object = lambda config: ()
     handler: object = None
     unavailable: str = "The handler for this stage has not been integrated yet."
+    finalize: object = None
 
 
 def ordered(stages):
@@ -145,6 +151,9 @@ class Context:
         self.artifacts = []
         self.units = set()
 
+    def progress(self, reason, completed=None, total=None, unit="", force=False):
+        self.runner.progress(self.stage.id, reason, completed, total, unit, force)
+
     def unit(self, name, producer, validator):
         if not re.fullmatch(r"[A-Za-z0-9_-]+", name) or name in self.units:
             raise StageError("Checkpoint names must be safe and unique within a stage.")
@@ -152,6 +161,10 @@ class Context:
         relative = "pipeline/%s/%s/units/%s" % (self.stage.id, self.signature, name)
         receipt = self.runner.path(relative + "/complete.json")
         previous = self.runner.receipt(receipt, self.signature)
+        if previous is not None:
+            # A unit validator may check format-specific invariants in addition to hashes.
+            if validator([contained_path(a["path"], self.runner.root) for a in previous["artifacts"]]) is not True:
+                previous = None
         if previous is not None:
             self.artifacts.extend(previous["artifacts"])
             self.runner.event(self.stage.id, "running", "UNIT_SKIP", "Validated checkpoint reused.", unit=name)
@@ -193,6 +206,9 @@ class Runner:
         self.stages = [] if callable(stages) else ordered(stages)
         self.on_event = on_event or (lambda event: None)
         self.verify_inputs = verify_inputs
+        self.hashes = {}
+        self.progress_times = {}
+        self.active_stage = None
         self.stored = load_config(self.config_path)
         validate_config(self.stored, self.config_path)
         self.output_relative = self.stored["paths"]["output_dir"]
@@ -207,6 +223,42 @@ class Runner:
     def save(self):
         self.state["updated_at"] = now()
         atomic_json(self.path("state.json"), self.state)
+
+    def progress(self, stage, reason, completed=None, total=None, unit="", force=False):
+        key = (stage, reason, unit)
+        stamp = time.monotonic()
+        entry = self.progress_times.setdefault(key, {"start": stamp, "last": stamp - 3,
+                                                    "initial": completed or 0})
+        if not force and stamp - entry["last"] < 2:
+            return
+        entry["last"] = stamp
+        elapsed = stamp - entry["start"]
+        rate = max(0, (completed or 0) - entry["initial"]) / elapsed if elapsed > 0 else 0
+        self.event(stage, "running", "PROGRESS", reason, completed=completed, total=total,
+                   unit=unit, elapsed_seconds=round(elapsed, 2), rate_per_second=rate,
+                   remaining_seconds=round(max(0, total - completed) / rate) if total and rate and completed is not None else None)
+
+    def checksum(self, path):
+        stat = path.stat()
+        key = (str(path), stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+        if key not in self.hashes:
+            reason = "Checking file integrity: " + path.name
+            progress = (lambda done: self.progress(self.active_stage, reason, done, stat.st_size, "bytes")) if stat.st_size >= 8 * 1048576 else None
+            self.hashes[key] = file_digest(path, progress)
+            after = path.stat()
+            if (after.st_size, after.st_mtime_ns, after.st_ctime_ns) != key[1:]:
+                del self.hashes[key]
+                raise StageError("A file changed during integrity checking; retry when it is stable.")
+        return self.hashes[key]
+
+    def finalize(self, stage, context, receipt):
+        if stage.finalize is not None:
+            stage.finalize(context, self.stored, receipt)
+            latest = load_config(self.config_path)
+            validate_config(latest, self.config_path)
+            if any(latest[key] != self.stored[key] for key in latest if key != "reference"):
+                raise StageError("Run settings changed during execution; restart to reassess the pipeline.")
+            self.stored = latest
 
     def event(self, stage, state, action, reason, **extra):
         event = {"time": now(), "run_id": self.state["run_id"], "stage_id": stage,
@@ -230,7 +282,7 @@ class Runner:
         relative = to_relative(path, self.root)
         # All generated artifacts belong to this runner's output namespace.
         contained_path(to_relative(path, self.path("pipeline")), self.path("pipeline"))
-        return {"path": relative, "size": path.stat().st_size, "sha256": file_digest(path)}
+        return {"path": relative, "size": path.stat().st_size, "sha256": self.checksum(path)}
 
     def receipt(self, path, signature):
         try:
@@ -246,7 +298,7 @@ class Runner:
                 if target in seen or target.is_symlink() or not target.is_file():
                     return None
                 seen.add(target)
-                if target.stat().st_size != artifact["size"] or file_digest(target) != artifact["sha256"]:
+                if target.stat().st_size != artifact["size"] or self.checksum(target) != artifact["sha256"]:
                     return None
             return value
         except (OSError, ValueError, KeyError, TypeError):
@@ -267,7 +319,7 @@ class Runner:
         if not self.verify_inputs and old.get("metadata") == screening and "sha256" in old:
             sha = old["sha256"]
         else:
-            sha = file_digest(path)
+            sha = self.checksum(path)
             after = path.stat()
             if (after.st_size, after.st_mtime_ns, after.st_ctime_ns) != tuple(screening.values()):
                 raise Blocked("A local input changed during identity checking; retry when it is stable.")
@@ -358,6 +410,7 @@ class Runner:
             reused = []
             self.event(None, "pending", "PLAN", "Checking %d stages from the beginning." % len(self.stages))
             for stage in self.stages:
+                self.active_stage = stage.id
                 previous = previous_records.get(stage.id, {})
                 if previous.get("state") == "running":
                     self.transition(stage.id, "interrupted", "RECOVER", "Previous writer stopped before completion.")
@@ -378,6 +431,7 @@ class Runner:
                     receipt_path = self.path("pipeline/%s/%s/complete.json" % (stage.id, signature))
                     receipt = self.receipt(receipt_path, signature)
                     if receipt is not None and isinstance(receipt.get("completion_id"), str):
+                        self.finalize(stage, Context(self, stage, signature), receipt)
                         self.transition(stage.id, "completed", "SKIP", "Validated outputs reused.",
                                         signature=signature, completion_id=receipt["completion_id"],
                                         artifacts=receipt["artifacts"], receipt=to_relative(receipt_path, self.root))
@@ -396,6 +450,7 @@ class Runner:
                                "identity": identity, "stage_id": stage.id, "units": sorted(context.units),
                                "completion_id": uuid.uuid4().hex, "finished_at": now()}
                     atomic_json(receipt_path, receipt)
+                    self.finalize(stage, context, receipt)
                     self.transition(stage.id, "completed", "DONE", "Validated outputs saved.",
                                     signature=signature, completion_id=receipt["completion_id"],
                                     artifacts=context.artifacts, receipt=to_relative(receipt_path, self.root))

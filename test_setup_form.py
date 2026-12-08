@@ -231,7 +231,9 @@ class FormTests(unittest.TestCase):
         with patch.object(rc.os, "replace", side_effect=OSError("interrupted")), self.assertRaises(OSError):
             rc.record_prepared_reference(self.path, "chromosome_sizes", local, validator=lambda artifact: True)
         self.assertEqual(before, self.path.read_bytes())
-        self.assertFalse(self.path.with_name("input.json.update.lock").exists())
+        from pipeline_runner import run_lock
+        with run_lock(self.path.with_name("input.json.update.lock")):
+            pass  # The persistent lock file must be unlocked after either failure.
         self.assertFalse(list(self.path.parent.glob(".input-*.tmp")))
 
     def test_prepared_annotations_and_directory_are_reusable(self):

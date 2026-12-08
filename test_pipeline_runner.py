@@ -247,18 +247,20 @@ class RunnerTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ordered(stages)
 
-    def test_default_graph_reports_honest_boundary_and_relative_events(self):
+    @patch("reference_preparation.download", side_effect=Blocked("Synthetic test: network disabled."))
+    def test_default_graph_reports_honest_boundary_and_relative_events(self, download):
         code, state = self.run_graph(stages_for)
         self.assertEqual(code, 3)
         self.assertEqual(state["stages"]["S00"]["state"], "completed")
         self.assertEqual(state["stages"]["S01"]["state"], "blocked")
-        self.assertIn("M3", state["stages"]["S01"]["reason"])
+        self.assertIn("network disabled", state["stages"]["S01"]["reason"])
         self.assertEqual(state["summary"]["completed"], 1)
         logs = (self.output / "logs" / "events.jsonl").read_text(encoding="utf-8")
         self.assertNotIn(str(self.workspace), logs)
         self.assertEqual(self.path.read_text(), json.dumps(self.config, indent=2, ensure_ascii=False) + "\n")
 
-    def test_cli_run_and_disabled_optional_branch(self):
+    @patch("reference_preparation.download", side_effect=Blocked("Synthetic test: network disabled."))
+    def test_cli_run_and_disabled_optional_branch(self, download):
         self.change(lambda c: c["optional_analyses"].update(cenp_b=False))
         with patch.object(config_cli, "PROJECT_ROOT", self.workspace), redirect_stdout(io.StringIO()) as console:
             code = config_cli.main(["--workspace", ".", "run", self.config["run"]["id"]])

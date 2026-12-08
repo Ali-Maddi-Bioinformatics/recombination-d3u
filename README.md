@@ -37,7 +37,11 @@ Individual orientations are extracted separately. `colonies.py` then creates bot
 | `run_config.py` | Provisional versioned input contract, stable run identity, path resolution, ownership checks, and prerequisite availability. | Standard-library API for CLI or form clients |
 | `config_cli.py` | Template creation, guided setup, and configuration validation through the console. | Dispatched by `main.py` |
 | `pipeline_runner.py` | Dependency traversal, durable state, checked artifacts, unit checkpoints, exclusive writer lock and structured events. | Standard-library stage adapter API |
-| `pipeline_stages.py` | S00-S11 graph and configuration validation adapter; later scientific handlers are explicitly blocked. | `python main.py run <run-id>` |
+| `pipeline_stages.py` | S00-S11 graph and configuration/reference adapters; later scientific handlers are explicitly blocked. | `python main.py run <run-id>` |
+| `reference_preparation.py` | S01-S03 acquisition, chromosome preparation, annotation compatibility and durable configuration updates. | Stage adapters |
+| `reference_io.py` | Resumable HTTP, streaming FASTA/gzip/ZIP and reference annotation parsers. | Standard-library helpers |
+| `reference_demo.py` | Tiny labelled synthetic input for owner acceptance, with no network requests. | `python main.py init --demo` |
+| `test_reference_preparation.py` | Synthetic sequences, local HTTP interruptions/resume, validation, invalidation and configuration recovery. | No full-genome downloads |
 | `test_pipeline_runner.py` | Synthetic recovery, integrity, dependency and concurrency tests. | `python -m unittest test_pipeline_runner -v` |
 | `setup_form.py` | Approved numeric input form with conditional questions and identity mismatch review. | Called by configuration setup |
 | `reference_sources.py` | Human reference suggestions and conservative identification from provider URLs or adjacent assembly reports. | Standard-library library module |
@@ -300,8 +304,8 @@ FASTA files, gzip-compressed FASTA, ZIP archives containing sequence-file names,
 and candidate chromosome folders with immediate FASTA files. Invalid/unreadable
 items and filesystem aliases are not offered. Inspection reads only small
 headers or archive metadata; it does not validate assembly identity, complete
-chromosome coverage, checksums, or ZIP extraction safety. Preparation in M3
-must still perform the full checks. If no usable inputs are detected, the form
+chromosome coverage, checksums, or ZIP extraction safety. The reference-preparation
+stages perform the content checks described below. If no usable inputs are detected, the form
 states that explicitly and shows relative-path and URL examples such as
 `input/genome/hs1.fa.gz` and `input/genome/chromosomes`.
 
@@ -350,8 +354,8 @@ Source identity may be identified from recognised UCSC/NCBI resource URLs or
 one adjacent assembly report inside the run (up to 1 MB). A filename alone is
 not evidence of species/assembly. Mismatches offer explicit numeric choices
 and record overrides. Unknown identities remain unverified. Setup makes no
-network requests or sequence scans; M3 must verify resource availability and
-actual sequence/annotation compatibility. Local metadata links cannot escape
+network requests or sequence scans; S01-S03 check resource availability and
+sequence/annotation compatibility during `run`. Local metadata links cannot escape
 the run. The review shows chosen values and paths before saving.
 
 New configurations use schema version 3:
@@ -384,7 +388,7 @@ validator before an atomic input update. Downloaded genomes become local
 and cytobands become local sources too. Updates preserve run identity and
 original-source history. Failure leaves input unchanged; identical updates do
 not duplicate history. M2 supplies the execution/checkpoint infrastructure;
-M3 must implement reference preparation and scientific validation. This hook
+M3 adapters call this hook after validating acquired/prepared artifacts. The hook
 does not perform downloads or analysis.
 
 Exit statuses: `0` for successful setup/validation with available paths, `2`
@@ -408,12 +412,11 @@ valid completed work is reported as `SKIP` and retains its `completed` state.
 The IDE entry point is still `main.py`; set its arguments to `run <run-id>`
 to test the runner. No arguments continue to open the setup menu.
 
-Currently S00 validates the entire saved configuration and publishes a small
-validation receipt. S01 is explicitly `blocked` until reference preparation
-is integrated in M3. Enabled dependent stages are blocked with their missing
-stage IDs, and unrequested branches are `disabled`. Even existing FASTA paths
-do not make an unimplemented scientific stage complete. No genome downloads,
-sequence scans, plots, or legacy-result imports occur in M2.
+S00 validates the entire saved configuration and publishes a small validation
+receipt. M3 now implements S01-S03 reference preparation (see below). Later
+scientific stages remain explicitly `blocked`, and unrequested branches are
+`disabled`. Reference preparation does not execute D3U/CENP-B searches,
+statistical tests, plots or legacy-result imports.
 
 Execution metadata lives inside this run's chosen output folder:
 
@@ -462,13 +465,101 @@ different output path is selected. Avoid editing inputs during execution.
 Runner exit statuses: `0` all requested stages completed/reused, `1` stage
 failure, `2` invalid configuration or execution precondition (including a busy
 run), `3` pending prerequisites or unimplemented handlers, `130` interruption.
-The default M2 run returns `3`, after completing S00. Its next invocation reuses
-S00 and still reports the M3 boundary. Existing setup/validation flags keep
+With M3 integrated, a successful preparation returns `3` at the M4 boundary,
+after completing S00-S03. Its next invocation reuses those four stages.
+Existing setup/validation flags keep
 their earlier behavior; `--run` does not launch the stage runner.
 
 ```bash
 python -m unittest test_pipeline_runner test_genome_inputs test_console_ui test_run_config test_setup_form test_run_workspace -v
 ```
+
+### Reference preparation (M3)
+
+Start with a tiny synthetic fixture, not a human-genome download:
+
+```bash
+python main.py init --demo
+python main.py run <demo-run-id>
+python main.py run <demo-run-id>
+```
+
+Use the ID printed by the first command. The demo has three deliberately tiny
+sequences (`chr1`, `chr2`, `chrM`), a synthetic assembly label and synthetic
+cytobands. It is not biological reference data. First execution prepares the
+reference; second execution reports S00-S03 `SKIP`. For IDE use, run `main.py`
+with arguments `init --demo`, then `run <demo-run-id>`.
+
+For a real saved run, the same `run <run-id>` command performs:
+
+1. **S01 — genome acquisition:** use the original local FASTA/folder or download
+   the configured HTTP(S) source. Known UCSC hs1/hg38 genome URLs require the
+   provider's `md5sum.txt` match before publication. Downloaded files are also
+   SHA-256 covered by pipeline receipts and made available in `input/genome`.
+2. **S02 — sequence preparation:** stream plain FASTA, gzip or FASTA ZIP members;
+   validate DNA IUPAC symbols and nonempty records; normalize human names such
+   as `1`, `chr01`, `MT` to `chr1`, `chrM`; reject duplicate identifiers/aliases
+   and missing requested chromosomes. Preserve sequence case (soft masking).
+   Unselected records are validated but not exported. Unsafe ZIP paths, links
+   and duplicate member names are rejected; archives are never blindly extracted.
+3. **S03 — annotations:** acquire annotation URLs or read local files; accept
+   `Chromosome,Size` CSV and two-column UCSC sizes, or calculate selected lengths
+   from FASTA. Verify every selected length. Convert gzip/TSV or UCSC cytoband
+   JSON to five-column TSV, checking assembly metadata, coordinates, overlap,
+   bounds and selected nuclear chromosome coverage. Coordinates stay 0-based,
+   half-open. chrM needs no invented cytobands/centromere. Missing `acen` is
+   reported as unavailable centromere boundaries. Deferred cytobands explicitly
+   block S03 until a compatible source is supplied.
+
+Prepared chromosome files are available under
+`input/genome/chromosomes-<signature>/`. Receipts and generated annotation CSV,
+TSV and `reference_report.json` remain under `output/pipeline/`. Run-local views
+use hard links to newly generated pipeline files where supported, avoiding
+duplicate genome-sized storage; a streamed-copy fallback works without hard
+links. Original user-supplied sequence files are not linked for writing or edited.
+Treat generated reference views as pipeline-managed: editing one may affect
+its linked generated artifact, which the next integrity check invalidates.
+
+After acquisition, a genome URL becomes a local FASTA source. After sequence
+preparation, it becomes a `chromosome_directory`. Prepared lengths/cytobands
+become local paths. Every update is atomic, keeps the run ID/paths, and retains
+the original selection in `reference.history`. Fingerprints follow that history
+chain, so these internal updates do not cause repeated downloads. A later
+explicit source change is honored. Annotation-only changes preserve S01/S02.
+Finalization is retried even when an interrupted stage already has a valid
+completion receipt, repairing the gap between artifact publication and input
+updates. OS-released update locking also permits restart after abrupt exit.
+
+Interrupted downloads retain partial bytes under `input/genome/.downloads`.
+Resume requires ETag/Last-Modified and matching HTTP byte ranges. If the server
+ignores Range or the validator changed, download restarts rather than appending
+incompatible bytes. Without a trustworthy validator, restart is intentional.
+Known provider-checksum mismatches discard corrupt completed transfer bytes.
+Rerun the same command after resolving connection or source errors. Completed
+chromosome checkpoints survive interruption; a gzip/ZIP stream may still need
+to be reread to reach them, without rewriting validated chromosome outputs.
+
+Console progress uses an updating line on a terminal and periodic lines when
+redirected. Downloads show bytes, total/percentage when known, transfer rate
+and estimated remaining time; sequence processing shows bases and completed
+selected chromosomes. Long integrity checks also report activity. Progress is
+throttled, and unknown totals are never reported as an invented percentage.
+Structured progress events contain the same measurements for future clients.
+
+Compatibility checks and checksums establish computational consistency; local
+FASTA headers alone do not prove species/assembly identity. Provider/adjacent
+metadata are used conservatively, with explicit mismatch review/overrides.
+No fallback to another genome assembly is performed. Downstream scientific
+choices remain for M4 onward; no colony code has been removed or regenerated.
+
+```bash
+python -m unittest test_reference_preparation test_pipeline_runner test_genome_inputs test_console_ui test_run_config test_setup_form test_run_workspace -v
+```
+
+The unit suite uses small local fixtures and a loopback HTTP server. Full-genome
+acceptance is a separate, explicitly authorized operation, after those tests.
+Provider formats: [UCSC hs1 downloads](https://hgdownload.soe.ucsc.edu/goldenPath/hs1/bigZips/)
+and [UCSC API documentation](https://genome.ucsc.edu/goldenPath/help/api.html).
 
 ### Retained legacy post-processing implementation
 

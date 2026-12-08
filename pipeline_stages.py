@@ -22,6 +22,9 @@ def configuration_stage(context, config):
 
 
 def default_stages():
+    from reference_preparation import (acquire, acquisition_settings, genome_settings, finish_acquisition,
+                                       prepare_sequences, finish_sequences,
+                                       prepare_annotations, finish_annotations)
     d3u = lambda c: any(c["outputs"][key] for key in ("d3u_tables", "statistics", "circos"))
     any_analysis = lambda c: d3u(c) or c["optional_analyses"]["cenp_b"]
     stats = lambda c: c["outputs"]["statistics"]
@@ -32,14 +35,15 @@ def default_stages():
             "schema_version": c["schema_version"], "run_id": c["run"]["id"], "paths": c["paths"]},
               handler=configuration_stage),
         Stage("S01", "Acquire or locate reference sources", ("S00",), enabled=any_analysis,
-              settings=lambda c: c["reference"],
-              unavailable="Reference acquisition/preparation is scheduled for M3; no download was started."),
+              version="m3-1", settings=genome_settings, handler=acquire, finalize=finish_acquisition),
         Stage("S02", "Prepare selected chromosome sequences", ("S01",), enabled=any_analysis,
-              settings=lambda c: {"chromosomes": c["chromosomes"]}),
+              version="m3-1", settings=lambda c: {"chromosomes": c["chromosomes"], "species": c["reference"]["species"]},
+              handler=prepare_sequences, finalize=finish_sequences),
         Stage("S03", "Prepare and verify reference annotations", ("S02",), enabled=any_analysis,
-              settings=lambda c: c["reference"]),
+              version="m3-1", settings=acquisition_settings, handler=prepare_annotations, finalize=finish_annotations),
         Stage("S04", "Extract D3U occurrences", ("S03",), enabled=d3u,
-              settings=lambda c: {"motifs": c["motifs"]}),
+              settings=lambda c: {"motifs": c["motifs"]},
+              unavailable="D3U extraction integration is scheduled for M4; reference preparation is complete."),
         Stage("S05", "Build D3U maps and summaries", ("S04",), enabled=d3u),
         Stage("S06", "Build genomic bins", ("S05",), enabled=lambda c: stats(c) or plots(c),
               settings=lambda c: {"bin_size_bp": c["analysis"]["bin_size_bp"]}),
@@ -71,4 +75,14 @@ def stages_for(config):
         dependencies.append("S10")
     from dataclasses import replace
     stages[-1] = replace(stages[-1], dependencies=tuple(dependencies))
+    return stages
+
+
+def reference_stages_for(config, root):
+    """Bind filesystem input discovery to the selected run, never project paths."""
+    from dataclasses import replace
+    from reference_preparation import local_inputs
+    stages = stages_for(config)
+    stages[1] = replace(stages[1], inputs=lambda c: local_inputs(c, root, ("source",)))
+    stages[3] = replace(stages[3], inputs=lambda c: local_inputs(c, root, ("chromosome_sizes", "cytobands")))
     return stages
