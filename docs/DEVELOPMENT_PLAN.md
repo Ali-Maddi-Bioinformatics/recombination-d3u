@@ -1,0 +1,394 @@
+# Development Plan
+
+For current functionality, inputs, outputs, and usage, see [README.md](../README.md).
+For source locations, package imports and executable commands, see
+[PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
+
+## Repository organization (2026-12-08)
+
+At the owner's request, source files are grouped under `recombination/` by
+responsibility: `cli`, `config`, `core`, `reference`, `analysis`, and `legacy`.
+Synthetic tests are in `tests/`, the CSV utility in `tools/`, and development
+documents in `docs/`. Root `main.py` and its CLI arguments are retained;
+`python -m recombination` is an alternative entry point. Source imports,
+mock/subprocess module targets, standalone commands and documentation paths
+use the new package hierarchy. A shared project-root constant preserves data
+locations when source files move. Existing run/artifact paths, stage versions,
+scientific algorithms, legacy data and the agreed branch are preserved.
+This organization does not implement M4 or perform the D3U/colony branch split.
+
+Validation: the relocated 139-test synthetic suite passed (138 successful, one
+Windows filesystem-link privilege skip). Four additional layout checks passed,
+including stable data roots, module/script entry points, execution from another
+working directory and standard-library-only base CLI startup. Updated input
+configuration tests also passed. All 18 relocated application/scientific modules
+retain the same logic after excluding imports, documentation and data-root
+anchor changes. The existing synthetic M3 run reused S00-S03 and retained its
+input.json bytes. The saved local IDE scanner configuration now uses module
+mode; standalone module commands and Markdown links were checked. No real
+genome download/scan or legacy-data migration was performed.
+
+## Unified pipeline roadmap (design draft, 2026-12-06)
+
+This document records the redesign and milestone status. Except for M1-M3 as
+described below, it does not describe implemented behavior. Before
+each milestone, agree its inputs, behavior, validation, and completion criteria
+with the project owner; implement that milestone only after approval. Update
+this roadmap as decisions are approved and work is completed.
+
+The immediate manuscript requires D3U analysis without colony code or colony
+results in its final release. Preserve the existing colony implementation and
+existing scientific outputs for later research. Shared pipeline work comes
+first; separation into D3U and colony development follows at an explicit
+milestone. CENP-B is a separate analysis whose inclusion in the manuscript
+pipeline must be decided, rather than automatically required.
+
+### Current implementation versus target behavior
+
+- The legacy entry point runs plotting and statistics against the fixed
+  `Results_Set_2026_11_01_23_42_29`; extraction is commented out. M1 adds
+  independent configuration setup/validation commands without running analysis.
+- Outputs currently live inside the input dataset. The target separates
+  run inputs from generated outputs and removes hard-coded result paths.
+- Sequence extraction, colony assignment, and downstream CSV schemas are
+  coupled. D3U extraction and its consumers must become independent of colony
+  fields before the manuscript branch removes colony functionality.
+- Shared development continues on `pro_feature_app_develop`, as confirmed by
+  the owner. Discuss branch names and integration strategy only at the D3U/
+  colony separation milestone. References to "main" below mean the eventual
+  integration branch. This plan does not authorize branch creation, checkout,
+  or merge; those operations require agreement at the relevant milestone.
+
+### M2 implementation review (2026-12-08)
+
+Implemented a standard-library runner with S00-S11 dependency traversal,
+per-run OS writer locking, atomic state/receipt publication, structured event
+logging, SHA-256 output verification, configuration/method/dependency signatures,
+and validated per-unit checkpoints. Input identity uses a documented metadata
+screening cache, with `--verify-inputs` for forced hashing. Completion receipts
+record the relevant settings, input identities, upstream completion IDs, method
+version, checkpoint coverage and artifact hashes using run-relative paths.
+
+The new `run <run-id>` command persists execution state separately from input.
+At the M2 acceptance point, only S00 had an implemented adapter; M3 below
+adds S01-S03. Later consumers are blocked and unrequested branches disabled. No legacy
+scientific stage is invoked. `validate` and the earlier `--run` flag retain
+their setup-only behavior. Scientific stage adapters, download retry and
+per-chromosome scientific validators remain work for their later milestones.
+
+Synthetic checks cover output reuse; bin/plot/motif and method invalidation;
+independent-branch preservation; missing and same-size corrupt outputs;
+checkpoint continuation after interruption; stale running-state and malformed
+state recovery; incomplete event-tail repair; publication/validation failures;
+missing inputs; unsafe receipt paths; incompatible versions; and real
+cross-process lock exclusion. The combined M1/M2 suite has 92 tests: 91 passed
+and one filesystem-link privilege test skipped on Windows. No real-genome
+analysis was performed. No commit is implied by implementation approval.
+
+M2 was accepted and committed as `7745d16`. Existing scientific results remain
+untouched.
+
+### M3 implementation and acceptance (2026-12-08)
+
+Owner authorized implementation with dynamic progress, small synthetic tests
+first, and the original genome download only as the final acceptance step of
+this phase. No D3U, CENP-B or colony scan is authorized by this reference test.
+
+Implemented S01 genome acquisition, S02 streaming chromosome preparation and
+S03 annotation acquisition/normalization and compatibility checks. A Python
+standard-library implementation replaces the need to launch the external Java
+decomposition utility in this pipeline; the legacy utility is not modified.
+Per-chromosome checkpoints, durable partial HTTP transfers with validator/range
+checks, provider MD5 for recognised UCSC genome URLs, SHA-256 receipts, and
+atomic original-source-preserving `input.json` updates are integrated with M2.
+Stage finalization repairs interrupted input updates on reuse. Input-update
+locking now releases with the OS process rather than leaving an exclusive
+creation lock after a crash. Changing only annotations preserves genome stages.
+
+Progress includes bytes/known totals, rate and ETA for transfers, sequence bases,
+selected chromosome counts and long integrity checks. Terminal output updates
+in place; redirected logs receive throttled lines and structured measurements.
+`init --demo` creates a reproducible tiny synthetic run requiring no network.
+
+The small-fixture suite covers local/gzip/ZIP/folder inputs, bounded-memory
+unwrapped FASTA, aliases, duplicates, empty/invalid/truncated records, missing
+chromosomes, size mismatch, cytoband overlap/bounds/coverage, mitochondrial-only
+selection, original-source history, changed selections, independent annotation
+invalidation, corruption repair, interruption recovery before input updates,
+HTTP resume/restart/error paths, changed adjacent metadata, and provider checksum
+mismatch. A persisted demo run was executed twice: S00-S03 completed, then all
+four were reused with no network. Live UCSC metadata also passed parsing and
+bounds checks: 25 chromosome lengths, 862 cytoband intervals, no out-of-bounds
+intervals; chrM appropriately has no cytobands. These are reference-format
+checks, not a full-genome acceptance result.
+
+Final combined local suite: 120 tests, 119 passed and one skipped because
+Windows did not grant filesystem-link creation privileges. `git diff --check`
+passed. The demo remains in the ignored workspace for owner acceptance.
+
+After the synthetic checks passed, the authorized final full hs1 download was
+requested through the execution permission gate. That request was rejected by
+the user before the command started. No full genome was downloaded and the
+original run's configuration/state was not changed. Full-reference transfer,
+provider-checksum comparison, large FASTA preparation and actual network
+interruption/resume remain unverified. M3 implementation is ready for review,
+but its full-data acceptance step is pending renewed execution permission.
+
+### Branch strategy and preservation of colony work
+
+1. Continue common infrastructure work on the agreed current development line.
+   Move shared configuration, input handling, stage execution, and D3U data
+   contracts outside colony-specific modules. Keep colony algorithms intact
+   during this preparation; isolate colony-only tables, plots, and statistics.
+2. Before removal, record a preserved source revision and an inventory of
+   existing colony data. At the separation milestone, create the proposed
+   `codex/d3u-analysis` and `codex/colony-analysis` branches from the same reviewed
+   common revision. Approve branch operations separately at that milestone.
+3. On the D3U branch, remove colony-specific implementation, imports, fields,
+   calculations, statistics, and publication outputs. Merely hiding colony
+   results is insufficient for the intended final manuscript code. Preserve
+   historical output files outside the manuscript export.
+4. On the colony branch, retain the colony implementation in dedicated modules
+   that consume the shared D3U occurrence contract. Avoid parallel edits to the
+   same configuration, runner, and D3U extraction code wherever possible.
+5. After D3U work enters the integration branch, bring that updated base into
+   the colony branch and explicitly reintroduce the preserved colony feature
+   as additive commits using the new shared interfaces. Validate and merge
+   those feature commits when colony research resumes. An unchanged old branch
+   is not sufficient: Git can retain a deletion made on the D3U side, so a later
+   merge does not automatically restore the preserved code. This approach
+   reduces conflict scope but cannot guarantee a conflict-free merge.
+
+Git preserves source history, not ignored scientific datasets. `workspace/`
+and historical `input/` and `output/` folders are excluded from Git. Preserve existing colony artifacts with their
+input identity, parameters, coordinate conventions, and producing revision;
+do not delete or relocate them as part of branch separation without an agreed
+data migration. Reuse is valid only when their scientific inputs and method
+remain compatible. Preservation cannot make old results valid after a method
+change. No real-genome regeneration is planned during the infrastructure work.
+
+### One persisted input contract for CLI and a future web form
+
+M1 format: UTF-8 `input.json`, rather than an unstructured `input.txt`.
+JSON gives the CLI and a future web form the same typed, versioned contract
+without an extra parser dependency. M1 behavior was approved; the field layout
+is provisional and explicitly remains open for critique after implementation.
+
+- With an existing input file, load and validate it before executing stages.
+- If it is absent in an interactive terminal, offer either template creation
+  or guided questions. Template creation writes the approved defaults,
+  reserves output ownership, and stops before analysis. Guided setup also writes
+  the file first; execution then reloads and validates that persisted file.
+- A web form produces the same file and invokes the same non-interactive
+  runner. Analysis functions must not call `input()` or depend on a terminal.
+  A non-interactive invocation with missing data reports actionable errors
+  instead of waiting for answers.
+- Record schema version, run identity, input/output locations, species and
+  assembly, source files or acquisition choices, chromosome selection, motif
+  definitions, scientific parameters, optional analyses, and requested outputs.
+  Define path resolution relative to the configuration file and distinguish
+  local paths from URLs. Validate required fields and incompatible choices.
+
+Run layout (M1); future stage artifact subfolders remain illustrative:
+
+```text
+workspace/
+  <run-id>/
+    input.json
+    input/
+      genome/
+    output/
+      .run_identity.json
+      run_manifest.json         # future effective configuration and provenance
+      state.json                # future stage/checkpoint records
+      logs/
+      prepared_inputs/
+      genome_details/
+      d3u/
+      plots/
+      statistics/
+      publication/
+```
+
+Use "output" as a directory containing multiple artifacts, not one
+`output.txt`. Generate a UTC timestamp with
+milliseconds and a collision-resistant suffix once during setup, and persist
+the run ID and relative input/output paths in the input file. Resuming must
+reuse them; it must not create another timestamped run automatically. A new
+run is an explicit action. Do not copy multi-gigabyte references unnecessarily:
+use files already inside this run and record their identity. Acquisition/import
+of external datasets must be an explicit future preparation operation. Final
+directory names and collision handling are implemented by M1 as documented in
+README. M2 adds execution state and checkpoint artifact subdirectories; scientific
+artifact contracts are defined in subsequent milestones.
+
+### Complete stage inventory and dependencies
+
+Every launch traverses the ordered stage definitions from the beginning to
+assess prerequisites and validity. Traversal does not mean repeating completed
+calculations. Stages that are disabled or unnecessary for supplied inputs are
+reported explicitly.
+
+| Stage | Work | Prerequisites / resulting artifacts |
+|---|---|---|
+| S00 | Load, complete, persist, and validate configuration; establish run paths | Valid persisted input and stable run identity |
+| S01 | Acquire or locate genome FASTA and assembly-specific reference annotations | Local reference sources and recorded provenance; manual acquisition may wait for user-supplied files |
+| S02 | Decompress when required; inspect FASTA records, select chromosomes, normalize names, and validate sequences | Prepared chromosome inputs; incorporate or replace GenomeDecompositor behavior after review |
+| S03 | Prepare chromosome lengths and cytobands; verify assembly, naming, and coordinate compatibility | Genome details shared by consumers; no fallback to another assembly |
+| S04 | Parse motifs and extract D3U occurrences | Per-chromosome occurrence tables independent of colony fields |
+| S05 | Produce individual and paired D3U maps and summaries | Integrated D3U tables; no requirement to calculate colonies |
+| S06 | Construct complete bins and D3U counts/densities | Versioned bin tables using one agreed coordinate convention |
+| S07 | Select peaks, compute local tests and FDR, and annotate regions | D3U statistical tables; no colony tests in manuscript release |
+| S08 | Render D3U Circos plots and composite panels | Valid D3U/bin and reference data; changes to display settings do not rescan FASTA |
+| S09 | Optionally scan CENP-B and summarize its relation to acen | Separate occurrence and summary tables, dependent on reference inputs rather than D3U extraction |
+| S10 | Optionally render CENP-B plots | Saved S09 tables and compatible cytobands; redraw without rescanning |
+| S11 | Validate final deliverables, prepare publication exports, and report run status | Explicit export schema and provenance; exclude colony artifacts from manuscript deliverables |
+| C01 (future colony branch) | Assign colonies to individual and paired D3U occurrences | Shared D3U contract plus approved colony definition |
+| C02 (future colony branch) | Produce colony summaries, bins, tests, and plots | Colony artifacts in a dedicated output namespace and explicitly defined testing families |
+
+S07 and S08 are separate consumers of prepared data; plotting failure must not
+invalidate successful statistical results. S09/S10 are an independent optional
+branch. Historical manual filtering of peak tables, including local L1/L2
+files, needs an explicit rule before it can become a reproducible export step.
+
+### Restart, validation, and invalidation contract
+
+Proposed stage states are `pending`, `blocked`, `running`, `completed`,
+`failed`, `interrupted`, `stale`, and `disabled`. A reused completed stage is
+reported as `SKIP: validated outputs reused`; it remains completed. File
+existence alone never establishes completion.
+
+For each stage, record its relevant configuration, upstream artifact identity,
+method/schema version, checkpoint coverage, validated outputs, and timestamps.
+Keep the requested input configuration separate from execution state. Detect
+changed or missing inputs/outputs, incomplete writes, changed parameters, and
+incompatible schemas. Define integrity checks for large files so validation
+does not silently reread entire genomes on every launch; metadata can be a
+screening check, but scientific reuse needs an explicit content-identity policy.
+
+On inconsistency, invalidate that stage and its dependent descendants. Earlier
+valid stages and independent branches remain reusable. For example, changing
+plot styling invalidates plots; changing bin size invalidates affected bin,
+statistical, and plot stages; changing motif extraction semantics invalidates
+D3U extraction and its descendants. It does not invalidate CENP-B scanning.
+
+Write temporary outputs and validate before promoting them to completed
+artifacts; persist state safely and prevent concurrent writers to one run.
+Recover interrupted stages by checking their artifacts rather than trusting an
+old `running` flag. Agree checkpoint granularity before implementing expensive
+stages: preferably chromosome/motif units for extraction and signal/figure
+units downstream, so completed work within an interrupted stage can be reused.
+Do not silently treat incompatible legacy CSVs or pickle files as new-format
+outputs. Legacy import requires a reviewed compatibility check.
+
+### Console progress and future UI events
+
+Emit structured stage events that a console renderer and a future web UI can
+both consume. Include run ID, stage ID, state, action, reason for reuse or
+recalculation, and relevant paths. Show a short startup plan and final summary
+of completed, reused, failed, blocked, and disabled work. Identify the failing
+step and what is needed to continue.
+
+Use progress bars for measurable work such as downloads, sequence scanning,
+chromosome processing, and large table writes. For long work without a reliable
+total, print periodic activity updates instead of an invented percentage.
+Throttle updates, avoid per-occurrence logging, and expose useful elapsed time,
+counts, and worker limits. A skipped stage should explain why it was skipped.
+
+### Implementation milestones and approval gates
+
+M1/M2 are accepted. M3 is implemented; small-data checks pass and full-data
+acceptance remains pending as recorded above;
+M4 onward remain pending.
+Each milestone is reviewed and approved separately; commits and branch
+operations are not implied by implementation approval.
+
+M1 provides a standard-library configuration API, template and guided setup,
+stable run locations, output ownership checks, and read-only validation. It
+does not launch scientific stages. Legacy scientific code remains available
+for later integration, but its old two-path CLI dispatch is disabled. Field names and grouping are provisional at the
+owner's request. Validation uses small temporary fixtures; no real-genome scan
+is authorized or performed for this milestone. See README for the implemented
+commands, field contract, and exit statuses. M2 adds durable execution state
+and recovery; the M1 ownership marker does not represent stage completion.
+
+M1 form approved on 2026-12-08: 21 questions in seven sections, numeric options
+with custom-value subquestions, explicit defaults, and a readable final review.
+Default species is human, assembly hs1, matching provider sources are suggested,
+and CENP-B defaults to enabled. Custom numeric examples use default values.
+Nonhuman identity may be recorded but requires manual assembly/chromosomes.
+The human-only automatic identity-validation limitation is shown after all
+fields are collected as a non-blocking final note, not as an early warning or
+scientific-execution restriction. The form does not discover other
+species' assemblies. Genome type is inferred from location or confirmed when
+ambiguous. Recognised source identity and adjacent reports support mismatch
+review; sequence content validation is still M3 work. No live metadata fetch
+or reference download is performed during setup.
+
+Genome reuse refinement: question 04 lists candidates from input/genome in the
+current run and earlier canonical runs in the same workspace, with explicit
+empty-state text. Existing current-run files are selected directly. Earlier-run
+inputs are copied in bounded-memory blocks only after final Save, preserving
+run confinement and original data. Cancellation performs no copy. Candidates
+are preliminary header/format discoveries, not assembly-validated scientific
+artifacts. Future download and chromosome-preparation stages should write to
+input/genome (or its chromosome subfolder) so reuse can be offered. Add durable
+copy retry/checkpoints in the execution runner; this UI change does not add
+network downloading, ZIP extraction or genome analysis.
+
+Schema v3 stores annotation source choices, explicit identity reviews/overrides,
+and preparation history inside each workspace run. Previous layouts require
+explicit migration; they are never silently moved. The preparation
+update hook validates a local artifact via a required stage callback before
+atomically updating input.json, preserves original sources in history, and
+keeps run identity/paths stable. M3 adapters must call it after successful download,
+splitting, or annotation preparation, then use local artifacts on later runs.
+Completed checkpoints still require validity checks; a local path alone is not
+proof of completion. Review remote annotation availability and full assembly
+compatibility in M3, and apply the same explicit mismatch policy to evidence
+discovered there. Retain all owner-approved wording and removed sentences.
+
+Run-confinement requirement supersedes the earlier split input/output layout.
+All run-local inputs, examples, configuration, console output, metadata evidence
+and ownership/history records are relative to workspace/<run-id>, containing
+input.json, input/ and output/. No parent segments are accepted or displayed.
+Reject absolute, UNC, drive-qualified and home paths, and resolve filesystem
+links to check containment. Prompt for an alternative rather than rewriting
+an escaping path. CLI selection uses run IDs; configuration selection cannot
+leave the deployment workspace or redirect to another run through a link.
+Absolute resolution is internal only; HTTP(S) URLs are unchanged. Execution logs,
+artifact generation and web-facing events must preserve this rule. Keep
+historical data intact and require explicit migration/import for older layouts.
+
+Console readability refinement: after committing the completed M1/workspace
+work as df80aba, add larger question/section spacing and distinct error/retry
+blocks. ANSI color is optional (`--color auto|always|never`); plain redirected
+output and unsupported terminals retain all textual boundaries and status
+labels. This presentation-only change does not alter scientific parameters,
+run identity, stored fields, or confinement rules.
+
+Follow-up console refinement: all genome-source branches and custom-value
+subquestions use the same heading/separator renderer. Review values are bright
+green when ANSI is enabled; real terminal input inherits
+green while typing, with reset on completion/interruption. IDE input editors
+may ignore live styling. Per owner feedback, do not reprint an Answer line
+after user input; retain live input styling and the final review only. Defer
+unknown-identity limitations to final review and avoid repeating them after
+the interactive save; standalone validation still reports its final notes.
+
+| Milestone | Scope to agree before implementation | Completion evidence |
+|---|---|---|
+| M1 | Input schema/format, template and wizard behavior, stable run layout, configuration/path validation | Both setup routes produce the same validated file; reload preserves run paths; incomplete templates cannot start analysis |
+| M2 (implemented; review pending) | Shared runner, dependency graph, states, event reporting, integrity policy, safe writes, interrupted-run recovery | Synthetic DAGs demonstrate reuse, missing/corrupt output detection, targeted invalidation, checkpoint recovery and OS writer locking |
+| M3 (implemented; acceptance in progress) | Reference acquisition and FASTA preparation (S01-S03), Python replacement, manual-input handling | Small FASTA fixtures and loopback HTTP validate preparation/recovery; final authorised full-reference download follows successful synthetic checks |
+| M4 | Extract D3U logic from colony code (S04-S05); agree coordinates, overlap handling, output schemas, and checkpoints | Hand-checkable sequences establish approved scientific behavior; no unapproved real-genome scan |
+| M5 | Preserve source/data evidence and create the two analysis branches; remove colony code from D3U branch | D3U modules run without colony imports/fields; preserved colony source and data inventory remain available |
+| M6 | Shared binning and D3U statistics (S06-S07); agree BH family, local background, chromosome policy, and annotation definitions | Synthetic boundary, zero-bin, short-final-bin, peak, and FDR checks match approved rules |
+| M7 | D3U visualization (S08) and separate plot invalidation | Counts agree with shared bins; visual review; plot-only changes reuse extraction and statistics |
+| M8 | Decide CENP-B scope and integrate its optional scan/plot stages (S09-S10) | Disabled branch is explicit; saved-CSV redraw and independent invalidation verified |
+| M9 | Legacy result compatibility, publication exports, provenance, and user-run acceptance (S11) | Manuscript exports contain no colony results; accepted legacy data remain intact; full-data execution requires separate authorization |
+| M10 (later) | Reintegrate preserved colony feature against the accepted shared D3U interfaces | Explicit additive feature commits, compatibility checks, and separate colony deliverables before merge |
+
+Resolve scientific choices at their relevant milestone rather than changing
+them implicitly during infrastructure refactoring. Existing results are
+preserved, and any required scientific recomputation is discussed explicitly.

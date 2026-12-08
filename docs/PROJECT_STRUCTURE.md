@@ -1,0 +1,118 @@
+# Project structure
+
+All paths below are relative to the repository root. See [README](../README.md)
+for usage and scientific behavior, and [development plan](DEVELOPMENT_PLAN.md)
+for milestone status and future work.
+
+```text
+main.py                         # Simple CLI entry point; kept for IDE use
+README.md                       # Application and scientific documentation
+recombination/                  # Importable application package
+  __main__.py                   # Alternative: python -m recombination
+  cli/                          # Console adapter, setup questions and rendering
+    config_cli.py
+    setup_form.py
+    console_ui.py
+  config/                       # Versioned input.json contract and atomic updates
+    run_config.py
+  core/                         # Execution and shared filesystem helpers
+    project_paths.py            # Stable project root, independent of cwd
+    path_utils.py
+    pipeline_runner.py
+    pipeline_stages.py
+  reference/                    # Genome/reference acquisition and preparation
+    reference_sources.py
+    genome_inputs.py
+    reference_io.py
+    reference_preparation.py
+    reference_demo.py
+  analysis/                     # Standalone scientific analysis/plot modules
+    cenp_b_analysis.py
+    cenp_b_plots.py
+  legacy/                       # Preserved pre-pipeline analysis implementation
+    driver.py
+    colonies.py
+    circos_plot.py
+    statistics_analysis.py
+    utilities.py
+tools/                          # Independent maintenance utilities
+  column_eliminator.py
+tests/                          # Synthetic regression and layout checks
+docs/                           # Architecture, development plan and design notes
+workspace/                      # Ignored run data; existing locations retained
+  <run-id>/
+    input.json
+    input/
+    output/
+input/                          # Ignored historical datasets, retained in place
+output/                         # Ignored historical outputs, retained in place
+```
+
+Package directories contain small `__init__.py` files and do not eagerly load
+scientific dependencies. Python bytecode, local environments, IDE settings,
+workspace data and historical data are ignored by Git.
+
+## Responsibilities and imports
+
+- `cli` owns user interaction and display. Core/reference/scientific functions
+  do not need a console to be imported.
+- `config` owns the persisted input contract. Execution status remains in the
+  run's output folder, separate from `input.json`.
+- `core` owns stage traversal, receipts, locks, relative-path handling and the
+  stable repository root.
+- `reference` owns S01-S03 and their input discovery, provider metadata, streaming
+  I/O, content checks and small demonstration inputs.
+- `analysis` contains the standalone CENP-B scanner and plotter. Moving them
+  here does not integrate them into the unified pipeline: that remains M8.
+- `legacy` preserves the old colony-dependent extraction, statistics and Circos
+  workflow, including the former driver. This is organization only; colony
+  algorithms, saved results and branch strategy are preserved.
+- `tools` contains utilities that can run independently from a pipeline run.
+- `tests` holds synthetic tests; fixtures use temporary folders and local HTTP.
+
+Use full package imports, for example:
+
+```python
+from recombination.config.run_config import load_config
+from recombination.core.pipeline_runner import Runner
+from recombination.legacy.colonies import process
+```
+
+Do not add module folders to `sys.path` or rely on the current working
+directory to locate data. `recombination/core/project_paths.py` anchors the
+deployment workspace and historical defaults to the project root. User input
+paths remain confined to the selected run as before. No existing data/run
+folder or persisted artifact path is changed by this source reorganization.
+
+## Execution after reorganization
+
+Run application commands from the repository root:
+
+```bash
+python main.py init --demo
+python main.py run <run-id>
+python -m recombination validate <run-id>
+```
+
+In an IDE, continue selecting root `main.py` with the same arguments. For a
+standalone analysis, use the module mode shown below, with the project root
+as the working directory. Running a nested package source file directly is
+not the supported command.
+
+```bash
+python -m recombination.analysis.cenp_b_analysis --help
+python -m recombination.analysis.cenp_b_plots --help
+python -m tools.column_eliminator --help
+python -m unittest discover -s tests -t . -v
+python -m unittest tests.test_reference_preparation -v
+```
+
+Old root-level module imports and analysis/tool filenames are replaced by the
+package names above. No compatibility copies of moved files remain at the
+root. `main.legacy_main()` remains a compatibility export of
+`recombination.legacy.driver.legacy_main()`; it is not selected by the public
+CLI and imports scientific dependencies only when explicitly called.
+
+Run reuse depends on method/settings/input/output identity rather than Python
+source-directory names. Stage method versions and artifact formats are not
+changed by this reorganization. Existing valid run receipts remain reusable.

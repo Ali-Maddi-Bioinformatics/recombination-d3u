@@ -27,33 +27,51 @@ The retained legacy batch workflow analyzes six orientation-paired D3U signals:
 | `(CT)3-(TC)3` | `CTCTCT` and `TCTCTC` |
 | `(GT)3-(TG)3` | `GTGTGT` and `TGTGTG` |
 
-Individual orientations are extracted separately. `colonies.py` then creates both individual-motif datasets and merged orientation-pair datasets.
+Individual orientations are extracted separately. `recombination/legacy/colonies.py` then creates both individual-motif datasets and merged orientation-pair datasets.
 
 ## Repository contents
 
+Source code is grouped in the `recombination` package, synthetic tests in
+`tests`, standalone maintenance tools in `tools`, and development documents in
+`docs`. Root `main.py` remains the IDE/CLI entry point. Existing workspace and
+historical data folders retain their locations. See the [complete directory
+guide](docs/PROJECT_STRUCTURE.md) for the hierarchy, import rules and command
+migration.
+
 | File | Purpose | Interface |
 |---|---|---|
-| `main.py` | Run configuration/pipeline entry point and retained legacy analysis driver. | Setup, validation, and resumable traversal of confined runs |
-| `run_config.py` | Provisional versioned input contract, stable run identity, path resolution, ownership checks, and prerequisite availability. | Standard-library API for CLI or form clients |
-| `config_cli.py` | Template creation, guided setup, and configuration validation through the console. | Dispatched by `main.py` |
-| `pipeline_runner.py` | Dependency traversal, durable state, checked artifacts, unit checkpoints, exclusive writer lock and structured events. | Standard-library stage adapter API |
-| `pipeline_stages.py` | S00-S11 graph and configuration/reference adapters; later scientific handlers are explicitly blocked. | `python main.py run <run-id>` |
-| `reference_preparation.py` | S01-S03 acquisition, chromosome preparation, annotation compatibility and durable configuration updates. | Stage adapters |
-| `reference_io.py` | Resumable HTTP, streaming FASTA/gzip/ZIP and reference annotation parsers. | Standard-library helpers |
-| `reference_demo.py` | Tiny labelled synthetic input for owner acceptance, with no network requests. | `python main.py init --demo` |
-| `test_reference_preparation.py` | Synthetic sequences, local HTTP interruptions/resume, validation, invalidation and configuration recovery. | No full-genome downloads |
-| `test_pipeline_runner.py` | Synthetic recovery, integrity, dependency and concurrency tests. | `python -m unittest test_pipeline_runner -v` |
-| `setup_form.py` | Approved numeric input form with conditional questions and identity mismatch review. | Called by configuration setup |
-| `reference_sources.py` | Human reference suggestions and conservative identification from provider URLs or adjacent assembly reports. | Standard-library library module |
-| `path_utils.py` | Relative public paths, internal path conversion, and filesystem error formatting without absolute filenames. | Shared path helpers |
-| `test_run_config.py` | Synthetic tests of M1 configuration and CLI behavior. | `python -m unittest test_run_config -v` |
-| `colonies.py` | Reads chromosome sequences, detects configured repeats, calculates inter-repeat distances, assigns colony identifiers, and writes motif-specific and integrated tables. | Import and call `process()` |
-| `circos_plot.py` | Calculates 1 Mb D3U density and creates per-signal and six-panel Circos plots. | Imported by `main.py` |
-| `statistics_analysis.py` | Builds complete bins, identifies chromosome-level density peaks, performs local Poisson and empirical tests, applies Benjamini-Hochberg correction, and annotates peaks. | Import and call `analyze()` |
-| `utilities.py` | FASTA-like sequence parsing, repeat-pattern parsing, and chromosome-name normalization. | Library module |
-| `column-eliminator.py` | Streaming utility that removes selected columns from a large CSV and verifies the result against the original. | `argparse` CLI |
+| `main.py` | Thin run configuration/pipeline entry point and compatibility export for the former driver. | Setup, validation, and resumable traversal of confined runs |
+| `recombination/__main__.py` | Package entry point with the same CLI. | `python -m recombination --help` |
+| `recombination/core/project_paths.py` | Stable project data root, independent of cwd or module location. | Shared internal constant |
+| `recombination/config/run_config.py` | Provisional versioned input contract, stable run identity, path resolution, ownership checks, and prerequisite availability. | Standard-library API for CLI or form clients |
+| `recombination/cli/config_cli.py` | Template creation, guided setup, and configuration validation through the console. | Dispatched by `main.py` |
+| `recombination/core/pipeline_runner.py` | Dependency traversal, durable state, checked artifacts, unit checkpoints, exclusive writer lock and structured events. | Standard-library stage adapter API |
+| `recombination/core/pipeline_stages.py` | S00-S11 graph and configuration/reference adapters; later scientific handlers are explicitly blocked. | `python main.py run <run-id>` |
+| `recombination/reference/reference_preparation.py` | S01-S03 acquisition, chromosome preparation, annotation compatibility and durable configuration updates. | Stage adapters |
+| `recombination/reference/reference_io.py` | Resumable HTTP, streaming FASTA/gzip/ZIP and reference annotation parsers. | Standard-library helpers |
+| `recombination/reference/reference_demo.py` | Tiny labelled synthetic input for owner acceptance, with no network requests. | `python main.py init --demo` |
+| `tests/test_reference_preparation.py` | Synthetic sequences, local HTTP interruptions/resume, validation, invalidation and configuration recovery. | No full-genome downloads |
+| `tests/test_pipeline_runner.py` | Synthetic recovery, integrity, dependency and concurrency tests. | `python -m unittest tests.test_pipeline_runner -v` |
+| `recombination/cli/setup_form.py` | Approved numeric input form with conditional questions and identity mismatch review. | Called by configuration setup |
+| `recombination/reference/reference_sources.py` | Human reference suggestions and conservative identification from provider URLs or adjacent assembly reports. | Standard-library library module |
+| `recombination/core/path_utils.py` | Relative public paths, internal path conversion, and filesystem error formatting without absolute filenames. | Shared path helpers |
+| `tests/test_run_config.py` | Synthetic tests of M1 configuration and CLI behavior. | `python -m unittest tests.test_run_config -v` |
+| `recombination/legacy/colonies.py` | Reads chromosome sequences, detects configured repeats, calculates inter-repeat distances, assigns colony identifiers, and writes motif-specific and integrated tables. | Import and call `process()` |
+| `recombination/legacy/driver.py` | Former fixed-result-set Circos/statistical workflow, retained for later integration. | `legacy_main()`; not dispatched by the CLI |
+| `recombination/legacy/circos_plot.py` | Calculates 1 Mb D3U density and creates per-signal and six-panel Circos plots. | Imported by the legacy driver |
+| `recombination/analysis/cenp_b_analysis.py` | Independent CENP-B candidate scanner and saved-result redraw interface. | `python -m recombination.analysis.cenp_b_analysis --help` |
+| `recombination/analysis/cenp_b_plots.py` | CENP-B chromosome/ideogram plots from saved tables. | `python -m recombination.analysis.cenp_b_plots --help` |
+| `recombination/legacy/statistics_analysis.py` | Builds complete bins, identifies chromosome-level density peaks, performs local Poisson and empirical tests, applies Benjamini-Hochberg correction, and annotates peaks. | Import and call `analyze()` |
+| `recombination/legacy/utilities.py` | FASTA-like sequence parsing, repeat-pattern parsing, and chromosome-name normalization. | Library module |
+| `tools/column_eliminator.py` | Streaming utility that removes selected columns from a large CSV and verifies the result against the original. | `argparse` CLI |
 
-Synthetic CENP-B tests are included in `test_cenp_b_analysis.py` and `test_cenp_b_plots.py`. No package metadata, dependency lockfile, citation metadata file, or license file is currently included.
+Synthetic CENP-B tests are included in `tests/test_cenp_b_analysis.py` and `tests/test_cenp_b_plots.py`. No package metadata, dependency lockfile, citation metadata file, or license file is currently included.
+
+Run the complete synthetic suite from the repository root:
+
+```bash
+python -m unittest discover -s tests -t . -v
+```
 
 ## Analysis workflows
 
@@ -61,7 +79,7 @@ Synthetic CENP-B tests are included in `test_cenp_b_analysis.py` and `test_cenp_
 
 ```text
 Chromosome FASTA-like files + repeat-pattern file
-    -> utilities.read_chromosomes / utilities.read_patterns
+    -> recombination.legacy.utilities.read_chromosomes / read_patterns
     -> colonies.process
     -> per-chromosome STR maps
     -> individual and orientation-paired colony assignments
@@ -104,7 +122,7 @@ Integrated orientation-pair D3U maps + chromosome sizes + optional cytobands
     -> chromosome summaries, peak tables, and significant-Poisson subset
 ```
 
-The configuration passed by `main.py` is:
+The configuration passed by `recombination/legacy/driver.py` is:
 
 | Parameter | Value |
 |---|---:|
@@ -117,7 +135,7 @@ The configuration passed by `main.py` is:
 | Significance threshold | `Poisson_Local_Q_Global_BH <= 0.05` |
 | Mitochondrial chromosome | Excluded by default |
 
-The defaults inside `statistics_analysis.analyze()` differ from the `main.py` call: the function defaults are 5 local background bins and a 5,000,000 bp pericentromeric radius.
+The defaults inside `recombination.legacy.statistics_analysis.analyze()` differ from the legacy driver call: the function defaults are 5 local background bins and a 5,000,000 bp pericentromeric radius.
 
 ## Requirements
 
@@ -381,7 +399,7 @@ relative paths. Old source data, configurations and results are not silently
 moved, migrated or regenerated. The Git ignore rule excludes `workspace/`.
 
 Future preparation stages can call
-`run_config.record_prepared_reference(input_file, asset, local_path, kind=..., validator=...)`.
+`recombination.config.run_config.record_prepared_reference(input_file, asset, local_path, kind=..., validator=...)`.
 The artifact must be inside this run and pass the required stage content
 validator before an atomic input update. Downloaded genomes become local
 `fasta` sources; split genomes become `chromosome_directory`. Prepared lengths
@@ -396,7 +414,7 @@ for invalid input/setup, `3` for valid settings with pending prerequisites,
 `130` for interrupted interactive setup.
 
 ```bash
-python -m unittest test_genome_inputs test_console_ui test_run_config test_setup_form test_run_workspace -v
+python -m unittest tests.test_genome_inputs tests.test_console_ui tests.test_run_config tests.test_setup_form tests.test_run_workspace -v
 ```
 
 ### Durable pipeline traversal (M2)
@@ -471,7 +489,7 @@ Existing setup/validation flags keep
 their earlier behavior; `--run` does not launch the stage runner.
 
 ```bash
-python -m unittest test_pipeline_runner test_genome_inputs test_console_ui test_run_config test_setup_form test_run_workspace -v
+python -m unittest tests.test_pipeline_runner tests.test_genome_inputs tests.test_console_ui tests.test_run_config tests.test_setup_form tests.test_run_workspace -v
 ```
 
 ### Reference preparation (M3)
@@ -553,7 +571,7 @@ No fallback to another genome assembly is performed. Downstream scientific
 choices remain for M4 onward; no colony code has been removed or regenerated.
 
 ```bash
-python -m unittest test_reference_preparation test_pipeline_runner test_genome_inputs test_console_ui test_run_config test_setup_form test_run_workspace -v
+python -m unittest tests.test_reference_preparation tests.test_pipeline_runner tests.test_genome_inputs tests.test_console_ui tests.test_run_config tests.test_setup_form tests.test_run_workspace -v
 ```
 
 The unit suite uses small local fixtures and a loopback HTTP server. Full-genome
@@ -563,7 +581,8 @@ and [UCSC API documentation](https://genome.ucsc.edu/goldenPath/help/api.html).
 
 ### Retained legacy post-processing implementation
 
-`main.legacy_main()` retains the former fixed-result Circos/statistical
+`recombination.legacy.driver.legacy_main()` (also exported as
+`main.legacy_main()`) retains the former fixed-result Circos/statistical
 workflow for later integration. It uses `Results_Set_2026_11_01_23_42_29`;
 extraction remains commented out. It is not dispatched by the public CLI.
 The remaining scientific API/output descriptions document the existing
@@ -574,7 +593,7 @@ engines, not the new run layout or a fully integrated pipeline.
 There is no dedicated extraction CLI. The callable interface is:
 
 ```python
-from colonies import process
+from recombination.legacy.colonies import process
 
 pickle_path = process(
     genome_folder_address="path/to/chromosome_folder",
@@ -583,14 +602,14 @@ pickle_path = process(
 print(pickle_path)
 ```
 
-`process()` creates a timestamped `Results_Set_YYYY_MM_DD_HH_MM_SS` directory. It creates `Genome_Details` but does not populate the mandatory chromosome-size CSV. Before plotting or statistical analysis, provide that file and ensure that the selected result-set name is used consistently by the caller and `circos_plot.py`.
+`process()` creates a timestamped `Results_Set_YYYY_MM_DD_HH_MM_SS` directory. It creates `Genome_Details` but does not populate the mandatory chromosome-size CSV. Before plotting or statistical analysis, provide that file and ensure that the selected result-set name is used consistently by the caller and `recombination/legacy/circos_plot.py`.
 
 ### Statistical-analysis API
 
 The analysis can be called independently after integrated maps and genome details exist:
 
 ```python
-from statistics_analysis import analyze
+from recombination.legacy.statistics_analysis import analyze
 
 outputs = analyze(
     genome_folder_address="path/to/chromosome_folder",
@@ -605,14 +624,14 @@ outputs = analyze(
 print(outputs)
 ```
 
-If `result_set_name=None`, `analyze()` selects the most recently modified `Results_Set_*` directory. This automatic selection is not used by the current `main.py` call.
+If `result_set_name=None`, `analyze()` selects the most recently modified `Results_Set_*` directory. This automatic selection is not used by the retained legacy driver.
 
 ### Large-CSV column-removal utility
 
-`column-eliminator.py` accepts a headered CSV and one or more **1-based** column numbers:
+`tools/column_eliminator.py` accepts a headered CSV and one or more **1-based** column numbers:
 
 ```text
-python column-eliminator.py <csv_file> <column_numbers...> [--encoding utf-8-sig] [--overwrite]
+python -m tools.column_eliminator <csv_file> <column_numbers...> [--encoding utf-8-sig] [--overwrite]
 ```
 
 Column numbers may be space-separated, comma-separated, or mixed. The utility:
@@ -635,8 +654,8 @@ It rejects headerless or empty CSVs, malformed row widths, invalid columns, remo
 |-- Colonies_members/
 |-- Data_Structures/
 |-- Genome_Details/
-|-- Circos_Plots/          # created later by circos_plot.py
-`-- Statistics_Analysis/  # created later by statistics_analysis.py
+|-- Circos_Plots/          # created later by recombination/legacy/circos_plot.py
+`-- Statistics_Analysis/  # created later by recombination/legacy/statistics_analysis.py
 ```
 
 ### Extraction and colony outputs
@@ -654,7 +673,7 @@ Occurrence tables include `Core`, `Repeat`, `STR`, `Sequence`, `Start_Locus`, `E
 
 ### Circos outputs
 
-For each of the six signal families, `circos_plot.py` writes timestamped 600 dpi PNG and JPG files:
+For each of the six signal families, `recombination/legacy/circos_plot.py` writes timestamped 600 dpi PNG and JPG files:
 
 ```text
 Circos_Plots/genome_density_<timestamp>_<safe-signal-name>.png
@@ -705,7 +724,7 @@ The Poisson and empirical tests answer related but different questions:
 - the empirical p-value ranks the observed density against neighboring-bin densities; it is not a permutation or genome-wide resampling test;
 - BH q-values address multiple comparisons, so a raw p-value below 0.05 is not necessarily FDR-significant.
 
-With the `main.py` radius of 15, an internal peak has at most 30 background bins. The smallest possible empirical p-value is therefore `1/31` before correction. The significant-peaks CSV is filtered only by `Poisson_Local_Q_Global_BH <= alpha`; empirical significance is reported separately and does not control inclusion in that file.
+With the legacy driver's radius of 15, an internal peak has at most 30 background bins. The smallest possible empirical p-value is therefore `1/31` before correction. The significant-peaks CSV is filtered only by `Poisson_Local_Q_Global_BH <= alpha`; empirical significance is reported separately and does not control inclusion in that file.
 
 If the expected local Poisson rate is zero and the observed count is positive, the implementation returns `0.0`. Very small values may also underflow numerically. A displayed zero should not be interpreted as a mathematically proven probability of exactly zero.
 
@@ -723,15 +742,15 @@ This repository documents important computational stages but is not currently a 
 6. a recorded Python/package environment;
 7. explicit validation of the matching and coordinate conventions described above against the published extraction protocol.
 
-The current source does not implement every analysis described in the papers, including all gene/intergenic annotations, transposable-element comparisons, cross-species conservation analyses, or direct reconstruction of primary and secondary recombinant structures. The binned peak/FDR workflow in `statistics_analysis.py` should be treated as the analysis implemented in this code version, not automatically as the source of every published result.
+The current source does not implement every analysis described in the papers, including all gene/intergenic annotations, transposable-element comparisons, cross-species conservation analyses, or direct reconstruction of primary and secondary recombinant structures. The binned peak/FDR workflow in `recombination/legacy/statistics_analysis.py` should be treated as the analysis implemented in this code version, not automatically as the source of every published result.
 
 ## Computational considerations
 
-- Genome sequences and extracted occurrence tables are held in memory by `colonies.py`; memory use grows with genome size and repeat abundance.
+- Genome sequences and extracted occurrence tables are held in memory by `recombination/legacy/colonies.py`; memory use grows with genome size and repeat abundance.
 - Genome-wide intermediate CSVs can be hundreds of megabytes or larger.
 - Extraction performs one regex scan per configured motif per chromosome sequence.
 - Plotting and statistics load integrated CSVs with pandas.
-- `column-eliminator.py` is the exception: it processes and verifies CSV rows as streams.
+- `tools/column_eliminator.py` is the exception: it processes and verifies CSV rows as streams.
 - Runtime and storage requirements depend on reference size, motif frequency, and the number of generated result tables; no benchmark or minimum hardware specification is included.
 
 ## Limitations and interpretation
@@ -769,4 +788,6 @@ No `LICENSE` file is present. Unless the copyright holders provide an explicit l
 
 ## Development documentation
 
-Proposed architecture, development milestones, and branch strategy are documented separately in [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md).
+The source hierarchy and updated module commands are documented in the
+[project structure guide](docs/PROJECT_STRUCTURE.md). Proposed development
+milestones and branch strategy are in the [development plan](docs/DEVELOPMENT_PLAN.md).

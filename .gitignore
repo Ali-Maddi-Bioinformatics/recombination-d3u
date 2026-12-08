@@ -3,3 +3,12 @@
 /workspace/
 
 .idea
+
+# Python bytecode and local test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local Python environments
+.venv/
+venv/
