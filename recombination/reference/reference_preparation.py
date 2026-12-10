@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 from recombination.core.path_utils import contained_path, to_relative
 from recombination.core.pipeline_runner import Blocked, StageError, atomic_json, digest, read_json
 from recombination.reference.reference_io import (download, canonical_name, sequence_files, sequence_streams,
-                          fasta_parts, fasta_header_valid, read_lengths, read_cytobands, BLOCK)
+                          fasta_parts, fasta_header_valid, read_lengths, read_cytobands, BLOCK, hs1_local_source)
 from recombination.reference.reference_sources import identify_reference, canonical_assembly, is_human, ASSEMBLIES
 from recombination.config.run_config import record_prepared_reference, load_config
 from recombination.core.artifact_refs import resolve_location, location_for
@@ -161,7 +161,7 @@ def acquire_assets(context, config, assets):
         key = digest({"url": url})
         partial = contained_path("input/genome/.downloads/%s.part" % key, root)
         expected_md5 = None
-        if asset == "source" and any(url == known["genome"] for known in ASSEMBLIES.values()):
+        if asset == "source" and hs1_local_source(url) is None and any(url == known["genome"] for known in ASSEMBLIES.values()):
             checksum_url = url.rsplit("/", 1)[0] + "/md5sum.txt"
 
             def checksum_producer(folder):

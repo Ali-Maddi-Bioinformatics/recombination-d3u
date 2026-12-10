@@ -16,12 +16,22 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from recombination.core.path_utils import contained_path
 from recombination.core.pipeline_runner import Blocked, StageError, atomic_json, read_json
-from recombination.reference.reference_sources import canonical_assembly, is_human
+from recombination.reference.reference_sources import canonical_assembly, is_human, ASSEMBLIES
 from recombination.config.run_config import validate_url
 
 BLOCK = 1024 * 1024
 BASES = set(b"ACGTRYSWKMBDHVNacgtryswkmbdhvn")
 SUFFIXES = (".fa", ".fasta", ".fna", ".fas", ".fa.gz", ".fasta.gz", ".fna.gz", ".zip")
+
+# TEMPORARY hs1 transfer source. Restore the URL line after manual acceptance.
+# HS1_TRANSFER_SOURCE = ASSEMBLIES["hs1"]["genome"]
+HS1_TRANSFER_SOURCE = r"G:\genome.fa.gz"
+
+
+def hs1_local_source(url):
+    if url == ASSEMBLIES["hs1"]["genome"] and HS1_TRANSFER_SOURCE != url:
+        return Path(HS1_TRANSFER_SOURCE)
+    return None
 
 
 class SafeRedirect(HTTPRedirectHandler):
@@ -58,6 +68,19 @@ def _download(url, partial, progress, max_bytes=None):
     A server ignoring Range safely restarts the file; source changes never append.
     """
     validate_url(url, "reference URL")
+    local = hs1_local_source(url)
+    if local is not None:
+        # Temporary local transfer; reset workspace between test sources.
+        partial.parent.mkdir(parents=True, exist_ok=True)
+        size, done = local.stat().st_size, 0
+        progress("Downloading reference", done, size, "bytes", True)
+        with local.open("rb") as source, partial.open("wb") as target:
+            for block in iter(lambda: source.read(BLOCK), b""):
+                target.write(block)
+                done += len(block)
+                progress("Downloading reference", done, size, "bytes")
+        progress("Download complete", done, size, "bytes", True)
+        return partial
     partial.parent.mkdir(parents=True, exist_ok=True)
     metadata = partial.with_suffix(".http.json")
     previous = {}
