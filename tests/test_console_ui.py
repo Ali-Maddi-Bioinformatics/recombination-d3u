@@ -155,6 +155,85 @@ class ConsoleTests(unittest.TestCase):
             self.assertIn("Automatic species/assembly validation is limited to human references", output.getvalue())
             self.assertNotIn("Scientific analysis supports Homo sapiens only", output.getvalue())
 
+    def test_download_progress_bar_preserves_metrics_in_terminal_and_redirected_output(self):
+        import tempfile
+        from pathlib import Path
+        from recombination.config.run_config import new_template, save_new_config
+
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parent) as workspace:
+            config, path = new_template(workspace)
+            save_new_config(config, path)
+            for terminal in (True, False):
+                with self.subTest(terminal=terminal):
+                    output = io.StringIO()
+                    with patch.object(config_cli, "PROJECT_ROOT", Path(workspace)), \
+                            patch("recombination.core.pipeline_runner.Runner") as runner, \
+                            redirect_stdout(output), patch.object(output, "isatty", return_value=terminal):
+                        def emit_progress():
+                            show = runner.call_args.kwargs["on_event"]
+                            common = {"action": "PROGRESS", "stage_id": "S01", "unit": "bytes",
+                                      "elapsed_seconds": 10, "rate_per_second": 5 * 1048576,
+                                      "remaining_seconds": 10}
+                            # Includes the offset already downloaded before a resumed transfer.
+                            show({**common, "reason": "source: Downloading reference",
+                                  "completed": 50 * 1048576, "total": 100 * 1048576})
+                            show({**common, "reason": "source: Download complete",
+                                  "completed": 100 * 1048576, "total": 100 * 1048576,
+                                  "remaining_seconds": 0})
+                            show({"action": "DONE", "stage_id": "S01", "state": "completed",
+                                  "reason": "Download validated."})
+                            return 3
+                        runner.return_value.run.side_effect = emit_progress
+                        self.assertEqual(config_cli.main(["--workspace", ".", "run", config["run"]["id"]]), 3)
+                    transcript = output.getvalue()
+                    self.assertIn("[########--------] 50.0 MiB / 100.0 MiB (50.0%)", transcript)
+                    self.assertIn("[################] 100.0 MiB / 100.0 MiB (100.0%)", transcript)
+                    self.assertIn("5.0 MiB/s", transcript)
+                    self.assertIn("ETA 0m 10s", transcript)
+                    self.assertIn("Download validated.", transcript)
+                    self.assertEqual("\r" in transcript, terminal)
+
+    def test_unknown_download_total_is_not_displayed_as_a_percentage(self):
+        self.assertEqual(ui.progress_bar(4096, None), "[total unknown]")
+
+    def test_terminal_progress_status_is_printed_before_next_stage(self):
+        import tempfile
+        from pathlib import Path
+        from recombination.config.run_config import new_template, save_new_config
+        from recombination.core.progress_lifecycle import ProgressLifecycle
+
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parent) as workspace:
+            config, path = new_template(workspace)
+            save_new_config(config, path)
+            for terminal in (True, False):
+                for error, status, expected in ((None, "COMPLETED", "100.0%"),
+                        (RuntimeError("failure"), "FAILED", "45.0%"),
+                        (KeyboardInterrupt(), "INTERRUPTED", "45.0%")):
+                    with self.subTest(terminal=terminal, status=status):
+                        output = io.StringIO()
+                        with patch.object(config_cli, "PROJECT_ROOT", Path(workspace)), \
+                                patch("recombination.core.pipeline_runner.Runner") as runner, \
+                                redirect_stdout(output), patch.object(output, "isatty", return_value=terminal):
+                            def emit_progress():
+                                show = runner.call_args.kwargs["on_event"]
+                                tracker = ProgressLifecycle(lambda stage, state, action, reason, **data:
+                                    show(dict(stage_id=stage, state=state, action=action, reason=reason, **data)))
+                                try:
+                                    with tracker.scope():
+                                        tracker.update("S01", "Transfer", 1, 100, "bytes")
+                                        tracker.update("S01", "Transfer", 45, 100, "bytes")
+                                        if error is not None:
+                                            raise error
+                                except (RuntimeError, KeyboardInterrupt):
+                                    pass
+                                show({"action": "START", "state": "running", "stage_id": "S02", "reason": "Next operation"})
+                                return 3
+                            runner.return_value.run.side_effect = emit_progress
+                            config_cli.main(["--workspace", ".", "run", config["run"]["id"]])
+                        transcript = output.getvalue()
+                        final = transcript[:transcript.index("S02 | START")].splitlines()[-2:]
+                        self.assertTrue(any(expected in line and status in line for line in final), transcript)
+
 
 if __name__ == "__main__":
     unittest.main()

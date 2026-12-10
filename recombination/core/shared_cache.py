@@ -117,6 +117,18 @@ class SharedCache:
         atomic_json(screen, {"metadata": metadata, "sha256": item["sha256"]})
         self.verified[(str(path), tuple(metadata), item["sha256"])] = True
 
+    def candidate(self, recipe):
+        """Cheap preflight hint only; unit() still fully validates before reuse."""
+        key = self.key(recipe)
+        try:
+            data = json.loads(self.path("artifacts/%s/manifest.json" % key).read_text(encoding="utf-8"))
+            return (data["artifact_id"] == key and data["version"] == CACHE_VERSION
+                    and self.key(data["recipe"]) == key and bool(data["files"])
+                    and all(self.path("artifacts/%s/data/%s" % (key, require_relative(item["name"]))).is_file()
+                            for item in data["files"]))
+        except (OSError, ValueError, TypeError, KeyError):
+            return False
+
     def lookup(self, key):
         if not isinstance(key, str) or not HEX.fullmatch(key):
             raise CacheError("Invalid cache artifact identifier.")

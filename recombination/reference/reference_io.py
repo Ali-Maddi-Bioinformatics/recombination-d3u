@@ -31,6 +31,27 @@ class SafeRedirect(HTTPRedirectHandler):
 
 
 def download(url, partial, progress, max_bytes=None):
+    """Report the final persisted byte count even when a write/transfer stops."""
+    latest = {}
+
+    def observe(reason, done=None, total=None, unit="", force=False):
+        latest.update(reason=reason, done=done, total=total, unit=unit)
+        progress(reason, done, total, unit, force)
+
+    try:
+        return _download(url, partial, observe, max_bytes=max_bytes)
+    except BaseException:
+        if latest and latest["reason"] == "Downloading reference":
+            try:
+                # The inner function has already closed/flushed its file handle.
+                done = partial.stat().st_size
+            except OSError:
+                done = latest["done"]
+            progress(latest["reason"], done, latest["total"], latest["unit"], True)
+        raise
+
+
+def _download(url, partial, progress, max_bytes=None):
     """Resume only with a server validator and a correctly ranged response.
 
     Partial bytes and HTTP validators are durable outside temporary unit outputs.

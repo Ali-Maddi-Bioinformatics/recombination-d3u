@@ -140,10 +140,13 @@ class PreparationTests(unittest.TestCase):
 
     def test_range_resume_of_interrupted_response(self):
         partial = self.root / "input/partial.part"
-        progress = lambda *args: None
+        measurements = []
+        progress = lambda *args: measurements.append(args)
         with self.assertRaises(StageError):
             download(self.url("/interrupt"), partial, progress)
         self.assertEqual(partial.read_bytes(), FASTA[:13])
+        self.assertEqual(measurements[-1][1:3], (13, len(FASTA)))
+        self.assertTrue(measurements[-1][-1])
         download(self.url("/interrupt"), partial, progress)
         self.assertEqual(partial.read_bytes(), FASTA)
         self.assertEqual(self.server.requests[-1][1], "bytes=13-")

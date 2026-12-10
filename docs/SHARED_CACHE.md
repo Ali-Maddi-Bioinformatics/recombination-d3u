@@ -129,6 +129,18 @@ repairs interruption between completing an artifact and updating input.json.
 Each run retains its own completed/blocked/failed/interrupted state and provenance;
 `CACHE_HIT` does not replace the stage state. A hit completes the stage and emits
 `SKIP`. Cache misses, publication and waiting have explicit console/events actions.
+Download progress also includes a compact ASCII bar alongside the existing byte
+counts, percentage, rate and ETA. Resumed transfers start the bar at their actual
+offset; unknown totals are labelled without inventing a percentage. The display
+works in a terminal and in periodic redirected output, without new dependencies.
+Activity scopes retain measurements even inside the two-second display throttle.
+Their final update is forced before proceeding: `COMPLETED` reaches the known
+total, while `FAILED`, `BLOCKED` and `INTERRUPTED` keep actual progress and clear
+the ETA. A stopped download reports the bytes persisted in its partial file.
+Completed transfers are closed independently from later checksum/publication
+work, so a later validation failure does not relabel a completed transfer.
+Forced process termination or power loss cannot redraw an old terminal; normal
+restart recovery still checks saved artifacts and partial-file offsets.
 
 ## Inspection, retention and acceptance
 
@@ -140,6 +152,13 @@ python main.py init --demo
 python main.py run <second-demo-run-id>
 python main.py run <second-demo-run-id> --verify-inputs
 ```
+
+S02 groups chromosome progress in the console: one metadata-only cache preflight,
+aggregate integrity and preparation bars, and a final cache summary. Preflight
+candidates still undergo normal integrity and format validation before reuse.
+Individual checkpoint publications remain durable immediately; only reporting is
+batched. Failure and interruption retain actual counts instead of showing 100%.
+Per-chromosome cache events remain available in the run's `events.jsonl`.
 
 The second independent demo run reuses S01-S03; S00 validates its own input.
 The same run's next launch can reuse all four. `cache status` is read-only and

@@ -5,7 +5,6 @@ import json
 import os
 import re
 import tempfile
-import time
 import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -14,6 +13,7 @@ from pathlib import Path
 
 from recombination.core.path_utils import contained_path, to_relative
 from recombination.config.run_config import load_config, validate_config, reserve_output, ConfigError
+from recombination.core.progress_lifecycle import ProgressLifecycle
 
 VERSION = 1
 STATES = {"pending", "blocked", "running", "completed", "failed", "interrupted", "stale", "disabled"}
@@ -157,6 +157,10 @@ class Context:
         self.runner.progress(self.stage.id, reason, completed, total, unit, force)
 
     def unit(self, name, producer, validator, *, shared=None):
+        with self.runner.progress_lifecycle.scope():
+            return self._unit(name, producer, validator, shared=shared)
+
+    def _unit(self, name, producer, validator, *, shared=None):
         if not re.fullmatch(r"[A-Za-z0-9_-]+", name) or name in self.units:
             raise StageError("Checkpoint names must be safe and unique within a stage.")
         self.units.add(name)
@@ -215,7 +219,7 @@ class Runner:
         self.on_event = on_event or (lambda event: None)
         self.verify_inputs = verify_inputs
         self.hashes = {}
-        self.progress_times = {}
+        self.progress_lifecycle = ProgressLifecycle(self.event)
         self.active_stage = None
         self.shared_recipes = {}
         self.stored = load_config(self.config_path)
@@ -237,20 +241,13 @@ class Runner:
         atomic_json(self.path("state.json"), self.state)
 
     def progress(self, stage, reason, completed=None, total=None, unit="", force=False):
-        key = (stage, reason, unit)
-        stamp = time.monotonic()
-        entry = self.progress_times.setdefault(key, {"start": stamp, "last": stamp - 3,
-                                                    "initial": completed or 0})
-        if not force and stamp - entry["last"] < 2:
-            return
-        entry["last"] = stamp
-        elapsed = stamp - entry["start"]
-        rate = max(0, (completed or 0) - entry["initial"]) / elapsed if elapsed > 0 else 0
-        self.event(stage, "running", "PROGRESS", reason, completed=completed, total=total,
-                   unit=unit, elapsed_seconds=round(elapsed, 2), rate_per_second=rate,
-                   remaining_seconds=round(max(0, total - completed) / rate) if total and rate and completed is not None else None)
+        self.progress_lifecycle.update(stage, reason, completed, total, unit, force)
 
     def checksum(self, path):
+        with self.progress_lifecycle.scope():
+            return self._checksum(path)
+
+    def _checksum(self, path):
         stat = path.stat()
         key = (str(path), stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
         if key not in self.hashes:
@@ -264,6 +261,10 @@ class Runner:
         return self.hashes[key]
 
     def finalize(self, stage, context, receipt):
+        with self.progress_lifecycle.scope():
+            return self._finalize(stage, context, receipt)
+
+    def _finalize(self, stage, context, receipt):
         if stage.finalize is not None:
             stage.finalize(context, self.stored, receipt)
             latest = load_config(self.config_path)
@@ -273,6 +274,11 @@ class Runner:
             self.stored = latest
 
     def event(self, stage, state, action, reason, **extra):
+        if action != "PROGRESS":
+            self.progress_lifecycle.flush()
+        batch = getattr(self, "chromosome_progress", None)
+        if batch is not None and batch.context.stage.id == stage:
+            extra["chromosome_batch"] = batch.observe(action, reason, extra)
         event = {"time": now(), "run_id": self.state["run_id"], "stage_id": stage,
                  "state": state, "action": action, "reason": reason, **extra}
         path = self.path("logs/events.jsonl")
@@ -284,6 +290,8 @@ class Runner:
         self.on_event(event)
 
     def transition(self, stage, state, action, reason, **extra):
+        if state in ("completed", "failed", "interrupted", "blocked", "disabled"):
+            self.progress_lifecycle.finish(state, stage=stage)
         previous = self.state["stages"].get(stage, {})
         self.state["stages"][stage] = {**previous, "state": state, "reason": reason,
                                          "updated_at": now(), **extra}
@@ -293,7 +301,9 @@ class Runner:
     def artifact(self, path):
         if self.root not in path.parents:
             ref = self.cache.for_path(path)
-            return {**ref, "size": path.stat().st_size, "sha256": self.checksum(path)}
+            registered = next(item for item in self.cache.lookup(ref["artifact_id"])["files"]
+                              if item["name"] == ref["member"])
+            return {**ref, "size": registered["size"], "sha256": registered["sha256"]}
         relative = to_relative(path, self.root)
         # All generated artifacts belong to this runner's output namespace.
         contained_path(to_relative(path, self.path("pipeline")), self.path("pipeline"))
@@ -433,7 +443,7 @@ class Runner:
             self.shared_recipes.clear()
             self.hashes.clear()
             self.cache.verified.clear()
-            self.progress_times.clear()
+            self.progress_lifecycle.reset()
             if callable(self.stage_source):
                 self.stages = ordered(self.stage_source(latest))
             reserve_output(self.stored, self.config_path)
@@ -495,7 +505,8 @@ class Runner:
                         raise Blocked(stage.unavailable)
                     self.transition(stage.id, "running", "START", stage.title, signature=signature)
                     context = Context(self, stage, signature)
-                    stage.handler(context, self.stored)
+                    with self.progress_lifecycle.scope():
+                        stage.handler(context, self.stored)
                     if not context.artifacts:
                         raise StageError("Stage did not publish validated checkpoint outputs.")
                     receipt = {"version": VERSION, "signature": signature, "artifacts": context.artifacts,
@@ -543,7 +554,8 @@ class Runner:
             return True
         self.event(stage.id, "running", "CACHE_MISS", "No valid shared stage; preparing default data once.")
         self.transition(stage.id, "running", "START", stage.title, signature=key)
-        stage.handler(context, self.stored)
+        with self.progress_lifecycle.scope():
+            stage.handler(context, self.stored)
         if not context.artifacts or any(a.get("storage") != "cache" for a in context.artifacts):
             raise StageError("A shared stage attempted to publish run-specific outputs.")
         receipt = {"version": VERSION, "recipe": recipe, "artifacts": context.artifacts}

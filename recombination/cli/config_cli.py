@@ -165,8 +165,15 @@ def main(argv=None):
             stored = load_config(path)
             section("PIPELINE — CHECK AND RESUME")
             progress_width = [0]
+            from recombination.cli.chromosome_progress import ChromosomeConsole
+            chromosome_console = ChromosomeConsole()
 
             def show(event):
+                if event.get("chromosome_batch") and progress_width[0]:
+                    print()
+                    progress_width[0] = 0
+                if chromosome_console.show(event):
+                    return
                 if event["action"] == "PROGRESS":
                     done, total = event["completed"], event["total"]
                     details = ""
@@ -176,7 +183,7 @@ def main(argv=None):
                                 if value < 1024:
                                     return "%d B" % value
                                 return "%.1f KiB" % (value / 1024) if value < 1048576 else "%.1f MiB" % (value / 1048576)
-                            details = " | " + byte_size(done)
+                            details = " | " + ui.progress_bar(done, total) + " " + byte_size(done)
                             if total:
                                 details += " / %s (%.1f%%)" % (byte_size(total), min(100, 100 * done / total))
                         else:
@@ -189,9 +196,15 @@ def main(argv=None):
                             minutes, seconds = divmod(event["remaining_seconds"], 60)
                             details += " | ETA %dm %02ds" % (minutes, seconds)
                     label = "%s | %s%s" % (event["stage_id"], event["reason"], details)
+                    terminal = event.get("progress_status", "running") != "running"
+                    if terminal:
+                        label += " | " + event["progress_status"].upper()
                     if sys.stdout.isatty():
                         print("\r" + label.ljust(progress_width[0]), end="", flush=True)
                         progress_width[0] = len(label)
+                        if terminal:
+                            print()
+                            progress_width[0] = 0
                     else:
                         print(label, flush=True)
                     return

@@ -4,6 +4,19 @@ For current functionality, inputs, outputs, and usage, see [README.md](../README
 For source locations, package imports and executable commands, see
 [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 
+## Progress finalization refinement (2026-12-10)
+
+Activity measurements are now retained before display throttling. Scoped progress
+forces final success at the known total and records failed/blocked/interrupted
+work at its last measured count, clearing stale ETA. Final task status is separate
+from parent stage state in structured events. Download failure reporting checks
+persisted partial-file bytes, unknown transfer size becomes known at successful
+EOF, and checksum/copy/integrity activities have independent boundaries. Private
+multi-file copies close each file's bar before starting the next. Terminal and
+redirected output preserve final markers. Abrupt OS termination cannot redraw
+the old terminal; normal artifact/partial-file recovery still applies. These
+changes do not resume the owner's real-genome acceptance run.
+
 ## Shared cache implementation (2026-12-09)
 
 The owner approved per-artifact default eligibility, publishing successful

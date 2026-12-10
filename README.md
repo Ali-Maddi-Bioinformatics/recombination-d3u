@@ -49,6 +49,7 @@ migration.
 | `recombination/config/run_config.py` | Provisional versioned input contract, stable run identity, path resolution, ownership checks, and prerequisite availability. | Standard-library API for CLI or form clients |
 | `recombination/cli/config_cli.py` | Template creation, guided setup, and configuration validation through the console. | Dispatched by `main.py` |
 | `recombination/core/pipeline_runner.py` | Dependency traversal, durable state, checked artifacts, unit checkpoints, exclusive writer lock and structured events. | Standard-library stage adapter API |
+| `recombination/core/progress_lifecycle.py` | Keeps the latest progress measurement and finalizes each activity before subsequent work. | Successful, failed, blocked and interrupted progress |
 | `recombination/core/pipeline_stages.py` | S00-S11 graph and configuration/reference adapters; later scientific handlers are explicitly blocked. | `python main.py run <run-id>` |
 | `recombination/reference/reference_preparation.py` | S01-S03 acquisition, chromosome preparation, annotation compatibility and durable configuration updates. | Stage adapters |
 | `recombination/reference/reference_io.py` | Resumable HTTP, streaming FASTA/gzip/ZIP and reference annotation parsers. | Standard-library helpers |
@@ -565,11 +566,22 @@ chromosome checkpoints survive interruption; a gzip/ZIP stream may still need
 to be reread to reach them, without rewriting validated chromosome outputs.
 
 Console progress uses an updating line on a terminal and periodic lines when
-redirected. Downloads show bytes, total/percentage when known, transfer rate
+redirected. Downloads show a compact ASCII progress bar, bytes, total/percentage when known, transfer rate
 and estimated remaining time; sequence processing shows bases and completed
 selected chromosomes. Long integrity checks also report activity. Progress is
-throttled, and unknown totals are never reported as an invented percentage.
+throttled, and unknown totals show `[total unknown]` without an invented percentage.
+Each activity flushes its last measurement before the next operation. Successful
+activities finish at 100% when the total is known; successful download EOF also
+establishes a previously unknown size. Failure, blocked work and Ctrl+C retain
+the last count and print `FAILED`, `BLOCKED` or `INTERRUPTED`, with no misleading
+ETA. Long integrity checks and publication work use the same finalization rules.
 Structured progress events contain the same measurements for future clients.
+During S02, chromosome cache candidates are checked together before preparation.
+The console shows aggregate integrity and prepared-chromosome bars, followed by
+one cache reuse/miss/save summary. ANSI-capable terminals update two rows in place;
+other consoles and redirected output receive periodic snapshots. Detailed events
+remain in `events.jsonl`. Each chromosome is still published independently so an
+interruption preserves completed checkpoints. Candidates are hints, not verified hits.
 
 Compatibility checks and checksums establish computational consistency; local
 FASTA headers alone do not prove species/assembly identity. Provider/adjacent

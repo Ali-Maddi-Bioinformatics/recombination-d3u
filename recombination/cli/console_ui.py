@@ -83,6 +83,15 @@ def read_input(prompt, input_fn=builtins.input):
         print("\033[0m", end="", flush=True)
 
 
+def progress_bar(completed, total, width=16):
+    """ASCII bar for known totals; never invent a percentage for unknown sizes."""
+    if total is None or total <= 0:
+        return "[total unknown]"
+    fraction = max(0.0, min(1.0, completed / total))
+    filled = int(fraction * width)
+    return "[" + "#" * filled + "-" * (width - filled) + "]"
+
+
 def section(title, role="section"):
     print("\n\n" + "=" * 72)
     print(styled(title, role))

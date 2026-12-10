@@ -13,6 +13,7 @@ recombination/                  # Importable application package
     config_cli.py
     setup_form.py
     console_ui.py
+    chromosome_progress.py      # Compact two-row chromosome batch rendering
   config/                       # Versioned input.json contract and atomic updates
     run_config.py
   core/                         # Execution and shared filesystem helpers
@@ -20,6 +21,8 @@ recombination/                  # Importable application package
     path_utils.py
     pipeline_runner.py
     pipeline_stages.py
+    progress_lifecycle.py        # Final activity updates, failure and cancellation
+    chromosome_progress.py      # Aggregate reporting around durable checkpoints
     shared_cache.py              # Workspace objects, bundles and writer locks
     artifact_refs.py             # Controlled local/cache reference resolver
   reference/                    # Genome/reference acquisition and preparation

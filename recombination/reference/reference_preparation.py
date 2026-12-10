@@ -20,6 +20,7 @@ from recombination.reference.reference_sources import identify_reference, canoni
 from recombination.config.run_config import record_prepared_reference, load_config
 from recombination.core.artifact_refs import resolve_location, location_for
 from recombination.core.shared_cache import reference as cache_reference
+from recombination.core.chromosome_progress import ChromosomeProgress
 from recombination.reference.cache_policy import source_recipe, profile, method_fingerprint, DEMO_FASTA, DEMO_BANDS
 
 
@@ -230,6 +231,11 @@ def provider_md5(path, url):
 
 
 def linked_copy(context, source, destination):
+    with context.runner.progress_lifecycle.scope():
+        return _linked_copy(context, source, destination)
+
+
+def _linked_copy(context, source, destination):
     """Run-local views of newly generated files, with no second genome-sized copy."""
     root = context.runner.root
     destination = contained_path(to_relative(destination, root), root)
@@ -237,12 +243,14 @@ def linked_copy(context, source, destination):
     if destination.exists() and context.runner.checksum(source) == context.runner.checksum(destination):
         return
     temporary = destination.with_name(".publish-" + uuid.uuid4().hex)
+    copying, size = False, source.stat().st_size
     try:
         try:
             if root not in source.parents:
                 raise OSError("Shared data requires a private copy before editing.")
             os.link(source, temporary)
         except OSError:
+            copying = True
             with source.open("rb") as original, temporary.open("xb") as target:
                 done, size = 0, source.stat().st_size
                 while True:
@@ -255,6 +263,10 @@ def linked_copy(context, source, destination):
                 target.flush()
                 os.fsync(target.fileno())
         os.replace(temporary, destination)
+    except BaseException:
+        if copying and temporary.exists():
+            context.progress("Publishing prepared reference", temporary.stat().st_size, size, "bytes", True)
+        raise
     finally:
         if temporary.exists():
             temporary.unlink()
@@ -289,6 +301,24 @@ def finish_acquisition(context, config, receipt):
 
 
 def prepare_sequences(context, config):
+    selected_profile = profile(config, context.runner.root)
+    recipes = {}
+    if selected_profile:
+        acquired = parent_manifest(context, "S01", "acquisition.json")["source"]
+        source = resolve_location(acquired["location"], context.runner.root, context.runner.cache)
+        identity = context.runner.artifact(source)["sha256"]
+        method = method_fingerprint(context.stage)
+        recipes = {canonical_name(name, config["reference"]["species"]):
+                   {"role": "chromosome", "profile": selected_profile["id"],
+                    "source_sha256": identity, "chromosome": canonical_name(name, config["reference"]["species"]),
+                    "method": method} for name in config["chromosomes"]}
+    candidates = sum(context.runner.cache.candidate(recipe) for recipe in recipes.values())
+    batch = ChromosomeProgress(context, len(config["chromosomes"]), candidates)
+    with batch.reporting():
+        _prepare_sequences(context, config, batch, recipes)
+
+
+def _prepare_sequences(context, config, batch, recipes):
     acquired = parent_manifest(context, "S01", "acquisition.json")["source"]
     source = resolve_location(acquired["location"], context.runner.root, context.runner.cache)
     species = config["reference"]["species"]
@@ -333,6 +363,8 @@ def prepare_sequences(context, config):
                                 consume()
                                 continue
 
+                            batch.start_item(name)
+
                             def produce(folder):
                                 with (folder / (name + ".fa")).open("wb") as target:
                                     target.write((">" + name + "\n").encode("ascii"))
@@ -349,11 +381,7 @@ def prepare_sequences(context, config):
                                         read_json(metadata)["chromosome"] == name and
                                         read_json(metadata)["length"] > 0 and fasta_header_valid(fasta))
 
-                            selected_profile = profile(config, context.runner.root)
-                            recipe = ({"role": "chromosome", "profile": selected_profile["id"],
-                                       "source_sha256": context.runner.checksum(source), "chromosome": name,
-                                       "method": method_fingerprint(context.stage)}
-                                      if selected_profile else False)
+                            recipe = recipes.get(name, False)
                             paths = context.unit("sequence-" + digest(name)[:24], produce, validate, shared=recipe)
                             if not consumed:
                                 consume()  # Advance compressed streams past a checkpoint already completed.
@@ -362,7 +390,7 @@ def prepare_sequences(context, config):
                                 raise StageError("Checkpoint length disagrees with the source sequence.")
                             fasta = next(p for p in paths if p.name.endswith(".fa"))
                             result[name] = {**metadata, "path": location_for(fasta, context.runner.root, context.runner.cache)}
-                            context.progress("Prepared selected chromosomes", len(result), len(selected), "chromosomes", True)
+                            batch.item_done()
         except (gzip.BadGzipFile, EOFError, zipfile.BadZipFile, UnicodeError):
             raise StageError("Genome archive is corrupt or truncated; replace the affected input and rerun.") from None
     missing = selected_set - set(result)
