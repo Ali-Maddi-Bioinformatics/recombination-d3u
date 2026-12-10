@@ -15,12 +15,21 @@ can be shared independently; normalized S03 results additionally require the
 standard annotation choices and chromosome selection. A verified synthetic demo
 profile is isolated from human data and uses exact, embedded fixture content.
 
-S01-S03 support whole-stage cache hits. Default chromosome units can also be
+S01-S05 support whole-stage cache hits. S04/S05 require all twelve motifs in
+default order and the default chromosome selection. D3U unit keys include
+content hashes, the ordered motif list and the legacy extraction contract/code.
+Custom D3U configurations use content-keyed private checkpoints. CSVs are
+referenced by the run's `output/d3u_tables.json` export index, avoiding full copies
+from the shared store. Turning export off retains internal validated tables.
+Private M4 stage receipts can reference content-keyed checkpoint generations
+within their own stage directory. Cross-stage and input-directory references
+remain rejected; other stages retain their narrower signature-directory boundary.
+Default reference chromosome units can also be
 reused when a run requests a custom chromosome subset; the subset's aggregate
 and prepared directory remain private. A private copy is used for files exposed
 inside that run, so editing them cannot alter shared cached data. Changing plot
 DPI, motif selection or unrelated analysis settings does not invalidate reference
-preparation. Future D3U/statistics/plot adapters must explicitly declare relevant
+preparation. Future statistics/plot adapters must explicitly declare relevant
 defaults, inputs, software dependencies and method versions before enabling
 sharing; no unimplemented scientific stage is treated as completed.
 
@@ -160,8 +169,8 @@ Individual checkpoint publications remain durable immediately; only reporting is
 batched. Failure and interruption retain actual counts instead of showing 100%.
 Per-chromosome cache events remain available in the run's `events.jsonl`.
 
-The second independent demo run reuses S01-S03; S00 validates its own input.
-The same run's next launch can reuse all four. `cache status` is read-only and
+The second independent demo run reuses S01-S05; S00 validates its own input.
+The same run's next launch can reuse all six. `cache status` is read-only and
 counts object payload bytes and completed bundles. This count excludes work,
 quarantine, metadata and fallback copies. No automatic cleanup or eviction is
 implemented. Deleting a run does not delete shared objects.

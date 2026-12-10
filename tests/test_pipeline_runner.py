@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from recombination.cli import config_cli
 from recombination.config import run_config as rc
-from recombination.core.pipeline_runner import Runner, Stage, ordered, run_lock, Blocked, atomic_json
+from recombination.core.pipeline_runner import Runner, Stage, Context, ordered, run_lock, Blocked, atomic_json, read_json
 from recombination.core.pipeline_stages import stages_for
 
 
@@ -95,6 +95,27 @@ class RunnerTests(unittest.TestCase):
         self.calls.clear()
         self.run_graph()
         self.assertEqual(self.calls, ["plot"])
+
+    def test_content_units_reuse_sibling_signature_but_reject_another_stage(self):
+        def execute(context, config):
+            self.calls.append("content")
+            child = Context(context.runner, context.stage, "a" * 64)
+            child.unit("chromosome", self.produce, lambda paths: True, shared=False)
+            context.artifacts.extend(child.artifacts)
+        stages = [Stage("content", "Content", handler=execute, content_units=True),
+                  Stage("other", "Other", handler=self.handler("other"))]
+        _, state = self.run_graph(stages)
+        self.calls.clear()
+        self.assertEqual(self.run_graph(stages)[1]["summary"]["reused"], 2)
+        self.assertEqual(self.calls, [])
+        record = state["stages"]["content"]
+        receipt = self.path.parent / record["receipt"]
+        forged = read_json(receipt)
+        forged["artifacts"] = state["stages"]["other"]["artifacts"]
+        atomic_json(receipt, forged)
+        _, repaired = self.run_graph(stages)
+        self.assertEqual(self.calls, ["content"])
+        self.assertEqual(repaired["stages"]["content"]["state"], "completed")
 
     def test_interruption_resumes_completed_unit_and_keeps_unvisited_pending(self):
         interrupted = [True]

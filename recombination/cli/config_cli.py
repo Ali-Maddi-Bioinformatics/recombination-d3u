@@ -187,11 +187,14 @@ def main(argv=None):
                             if total:
                                 details += " / %s (%.1f%%)" % (byte_size(total), min(100, 100 * done / total))
                         else:
-                            details = " | %s%s %s" % (format(done, ","), (" / " + format(total, ",")) if total else "", event["unit"])
+                            details = " | %s%s%s %s" % ((ui.progress_bar(done, total) + " ") if total else "",
+                                format(done, ","), (" / " + format(total, ",")) if total else "", event["unit"])
                             if total:
                                 details += " (%.1f%%)" % min(100, 100 * done / total)
                         if event["unit"] == "bytes" and event["rate_per_second"] > 0:
                             details += " | %.1f MiB/s" % (event["rate_per_second"] / 1048576)
+                        if total is None and event["elapsed_seconds"] >= 2:
+                            details += " | %.0fs elapsed" % event["elapsed_seconds"]
                         if event["remaining_seconds"] is not None and event["elapsed_seconds"] >= 2:
                             minutes, seconds = divmod(event["remaining_seconds"], 60)
                             details += " | ETA %dm %02ds" % (minutes, seconds)

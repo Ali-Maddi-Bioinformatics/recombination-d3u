@@ -32,7 +32,8 @@ recombination/                  # Importable application package
     reference_preparation.py
     reference_demo.py
     cache_policy.py              # Versioned eligibility and source identities
-  analysis/                     # Standalone scientific analysis/plot modules
+  analysis/                     # D3U adapters and standalone CENP-B analysis
+    d3u_pipeline.py              # S04/S05 legacy-compatible D3U adapters
     cenp_b_analysis.py
     cenp_b_plots.py
   legacy/                       # Preserved pre-pipeline analysis implementation
@@ -69,8 +70,8 @@ workspace data and historical data are ignored by Git.
   stable repository root.
 - `reference` owns S01-S03 and their input discovery, provider metadata, streaming
   I/O, content checks and small demonstration inputs.
-- `analysis` contains the standalone CENP-B scanner and plotter. Moving them
-  here does not integrate them into the unified pipeline: that remains M8.
+- `analysis` contains integrated S04/S05 D3U adapters and the standalone CENP-B
+  scanner and plotter. CENP-B integration remains M8.
 - `legacy` preserves the old colony-dependent extraction, statistics and Circos
   workflow, including the former driver. This is organization only; colony
   algorithms, saved results and branch strategy are preserved.

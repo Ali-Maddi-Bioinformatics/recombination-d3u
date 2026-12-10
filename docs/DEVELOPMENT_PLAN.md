@@ -4,6 +4,76 @@ For current functionality, inputs, outputs, and usage, see [README.md](../README
 For source locations, package imports and executable commands, see
 [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 
+## M4 approved contract and implementation (2026-12-10)
+
+The owner approved implementation of S04/S05 after reviewing each decision.
+Only small synthetic acceptance is authorized; no real-genome scan, commit,
+branch split or restoration of the temporary local hs1 transfer is authorized.
+The local transfer override remains active. M3 manual testing was reported as
+successful by the owner; live network acceptance remains a later exercise.
+
+- Preserve legacy per-pattern `re.finditer(..., re.IGNORECASE)` semantics:
+  non-overlapping within a pattern, independent orientation scans, six-base
+  matches including matches inside longer repeats. Preserve pattern order.
+- Preserve legacy coordinates exactly: start()+1 and end()+1. Do not repair
+  endpoints, browser URLs, sequence case, Core values or chromosome labels.
+- Retain columns Core, Repeat, STR, Sequence, Start_Locus, End_Locus,
+  Chromosome_Name, Link_to_Location and legacy sorting behavior.
+- Comment, never delete, migrated definitions/assignments/output-list entries
+  for Distance_from_previous, Distance_to_next, Colony_Index,
+  Colony_Member_Count and Colony_Type, and dependent colony calls. The old
+  standalone implementation remains preserved until the agreed M5 separation.
+- Retain four table families: all occurrences per chromosome, individual and
+  paired maps per chromosome, integrated individual and paired maps. Use only
+  requested patterns; never add a missing orientation automatically.
+- Process chromosomes sequentially. Publish each validated chromosome as a
+  checkpoint; restart only unfinished work. S05 consumes S04 checkpoints and
+  must not rescan FASTA when a derived table needs repair.
+- Cache eligible default artifacts and keep custom results run-local. Cache
+  identity includes sequence content, motifs and extraction contract/version.
+  Plot/statistical settings must not invalidate extraction. Cached and fresh
+  scientific tables must match.
+- Report chromosome/pattern activity and table progress; percentages only when
+  measured. Preserve terminal success/failure/interruption finalization.
+- Accept using small legacy-oracle comparisons of complete ordered rows after
+  excluding the five colony/distance columns, plus empty/subset/case/overlap,
+  interruption, corruption, cache/off/cross-run and unrelated-setting checks.
+- Later statistics must exclude Colony tests from the BH testing family.
+  Changed D3U q-values/significant results must be reported for owner review.
+  This approved scientific exception belongs to M6, not extraction in M4.
+
+Status: S04/S05 implemented; focused small-data acceptance passed. Owner review
+and comparison with previously saved real-genome results remain pending. No commit.
+
+Implementation: sequential per-chromosome pandas/regex extraction; content-keyed
+private/shared checkpoints; individual/paired/integrated maps and count index;
+export binding in `output/d3u_tables.json` without copying cache payloads. S04
+depends on S02, so annotation-only changes do not rescan DNA. Disabling CSV export
+removes only the adapter-owned public index while preserving internal artifacts,
+including when all D3U branches are disabled. The default CLI now completes
+S00-S05 and stops at the unimplemented S06/M6 boundary with exit 3. CENP-B and
+final export stages also remain pending.
+
+Acceptance evidence:
+- Nine M4 tests cover actual legacy `colonies.process()` output comparisons
+  across all four table families, complete ordered rows, legacy endpoints/case/
+  URLs/labels, empty/subset inputs, cache-off/default cross-run equivalence,
+  interrupt/resume, changed single chromosome, private/shared missing-map repair,
+  missing cached occurrence repair, export toggles and progress task boundaries.
+  The new unified path is checked with colony calculation patched to fail if called.
+- Final focused regression: 45 tests passed (M4's first eight cases, runner,
+  console and the three previously failing regression cases). The ninth M4
+  shared-repair test then passed separately. Configuration/setup/workspace/input/
+  package-layout regression: 66 tests ran, 65 passed and one Windows link-privilege
+  case skipped. `git diff --check` passed.
+- An earlier broad 111-test run exposed private content-checkpoint receipt
+  confinement and an outdated HTTP-checksum fixture; both were fixed and retested.
+  One Windows PermissionError during cache publication was not reproducible in
+  three subsequent focused executions of the affected cache relocation test.
+  The broad 111-test command was not repeated after the focused fixes.
+- No owner workspace/cache, local hs1 file, real reference download or real-genome
+  scientific scan was used. Tests create and clean their own tiny temporary data.
+
 ## Progress finalization refinement (2026-12-10)
 
 Activity measurements are now retained before display throttling. Scoped progress
@@ -32,7 +102,8 @@ Run state/logs and artifact bindings remain local. See [SHARED_CACHE.md](SHARED_
 for contracts, keys, retention, integrity limitations and commands.
 
 The foundation exposes explicit stage/unit caching for future analysis adapters;
-M4 onward still require their scientific implementation and cache contracts.
+At that acceptance point M4 onward still required implementation; the approved
+M4 work is recorded at the top of this document.
 Unknown stage IDs are not automatically eligible. No legacy-data migration,
 automatic eviction or full human-genome execution is performed in this phase.
 The original full-genome acceptance gate remains pending. Validation uses tiny
@@ -184,7 +255,7 @@ but its full-data acceptance step is pending renewed execution permission.
    existing colony data. At the separation milestone, create the proposed
    `codex/d3u-analysis` and `codex/colony-analysis` branches from the same reviewed
    common revision. Approve branch operations separately at that milestone.
-3. On the D3U branch, remove colony-specific implementation, imports, fields,
+3. On the D3U branch, disable colony-specific implementation, imports, fields,
    calculations, statistics, and publication outputs. Merely hiding colony
    results is insufficient for the intended final manuscript code. Preserve
    historical output files outside the manuscript export.
@@ -339,7 +410,9 @@ counts, and worker limits. A skipped stage should explain why it was skipped.
 
 M1/M2 are accepted. M3 is implemented; small-data checks pass and full-data
 acceptance remains pending as recorded above;
-M4 onward remain pending.
+M4 is implemented with focused small-data checks under the contract above;
+M5 onward remain pending. The later owner decision requires colony code to be
+commented and preserved, superseding removal wording in the original draft.
 Each milestone is reviewed and approved separately; commits and branch
 operations are not implied by implementation approval.
 
@@ -421,8 +494,8 @@ the interactive save; standalone validation still reports its final notes.
 | M1 | Input schema/format, template and wizard behavior, stable run layout, configuration/path validation | Both setup routes produce the same validated file; reload preserves run paths; incomplete templates cannot start analysis |
 | M2 (implemented; review pending) | Shared runner, dependency graph, states, event reporting, integrity policy, safe writes, interrupted-run recovery | Synthetic DAGs demonstrate reuse, missing/corrupt output detection, targeted invalidation, checkpoint recovery and OS writer locking |
 | M3 (implemented; acceptance in progress) | Reference acquisition and FASTA preparation (S01-S03), Python replacement, manual-input handling | Small FASTA fixtures and loopback HTTP validate preparation/recovery; final authorised full-reference download follows successful synthetic checks |
-| M4 | Extract D3U logic from colony code (S04-S05); agree coordinates, overlap handling, output schemas, and checkpoints | Hand-checkable sequences establish approved scientific behavior; no unapproved real-genome scan |
-| M5 | Preserve source/data evidence and create the two analysis branches; remove colony code from D3U branch | D3U modules run without colony imports/fields; preserved colony source and data inventory remain available |
+| M4 (implemented; owner review pending) | Integrate legacy-compatible D3U S04-S05; preserve coordinates/counts and comment migrated colony code | Nine small-data M4 tests, actual-legacy oracle, checkpoints, cache parity and targeted repair; no real-genome scan |
+| M5 | Preserve source/data evidence and discuss/create the two analysis branches; keep colony code commented in the D3U path | D3U modules run without active colony imports/fields; preserved colony source and data inventory remain available |
 | M6 | Shared binning and D3U statistics (S06-S07); agree BH family, local background, chromosome policy, and annotation definitions | Synthetic boundary, zero-bin, short-final-bin, peak, and FDR checks match approved rules |
 | M7 | D3U visualization (S08) and separate plot invalidation | Counts agree with shared bins; visual review; plot-only changes reuse extraction and statistics |
 | M8 | Decide CENP-B scope and integrate its optional scan/plot stages (S09-S10) | Disabled branch is explicit; saved-CSV redraw and independent invalidation verified |

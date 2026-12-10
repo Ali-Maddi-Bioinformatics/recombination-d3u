@@ -50,6 +50,7 @@ migration.
 | `recombination/cli/config_cli.py` | Template creation, guided setup, and configuration validation through the console. | Dispatched by `main.py` |
 | `recombination/core/pipeline_runner.py` | Dependency traversal, durable state, checked artifacts, unit checkpoints, exclusive writer lock and structured events. | Standard-library stage adapter API |
 | `recombination/core/progress_lifecycle.py` | Keeps the latest progress measurement and finalizes each activity before subsequent work. | Successful, failed, blocked and interrupted progress |
+| `recombination/analysis/d3u_pipeline.py` | Legacy-compatible D3U extraction, checkpointed maps and export index; colony calls remain commented. | S04-S05 |
 | `recombination/core/pipeline_stages.py` | S00-S11 graph and configuration/reference adapters; later scientific handlers are explicitly blocked. | `python main.py run <run-id>` |
 | `recombination/reference/reference_preparation.py` | S01-S03 acquisition, chromosome preparation, annotation compatibility and durable configuration updates. | Stage adapters |
 | `recombination/reference/reference_io.py` | Resumable HTTP, streaming FASTA/gzip/ZIP and reference annotation parsers. | Standard-library helpers |
@@ -437,10 +438,11 @@ The IDE entry point is still `main.py`; set its arguments to `run <run-id>`
 to test the runner. No arguments continue to open the setup menu.
 
 S00 validates the entire saved configuration and publishes a small validation
-receipt. M3 now implements S01-S03 reference preparation (see below). Later
-scientific stages remain explicitly `blocked`, and unrequested branches are
-`disabled`. Reference preparation does not execute D3U/CENP-B searches,
-statistical tests, plots or legacy-result imports.
+receipt. M3 implements S01-S03 reference preparation. M4 implements sequential
+D3U extraction and maps in S04-S05 (see below). Later scientific stages remain
+explicitly `blocked`, and unrequested branches are `disabled`. Reference stages
+themselves do not execute scientific searches; the run command now proceeds to
+the requested D3U stages. CENP-B, statistics and plotting are not yet integrated.
 
 Execution metadata lives inside this run's chosen output folder:
 
@@ -490,8 +492,9 @@ different output path is selected. Avoid editing inputs during execution.
 Runner exit statuses: `0` all requested stages completed/reused, `1` stage
 failure, `2` invalid configuration or execution precondition (including a busy
 run), `3` pending prerequisites or unimplemented handlers, `130` interruption.
-With M3 integrated, a successful preparation returns `3` at the M4 boundary,
-after completing S00-S03. Its next invocation reuses those four stages.
+With M4 integrated, the default run completes S00-S05 and returns `3` at the M6
+binning boundary. Its next invocation can reuse all six stages. CENP-B and final
+export integration also remain pending; exit `3` does not itself mean failure.
 Existing setup/validation flags keep
 their earlier behavior; `--run` does not launch the stage runner.
 
@@ -587,7 +590,55 @@ Compatibility checks and checksums establish computational consistency; local
 FASTA headers alone do not prove species/assembly identity. Provider/adjacent
 metadata are used conservatively, with explicit mismatch review/overrides.
 No fallback to another genome assembly is performed. Downstream scientific
-choices remain for M4 onward; no colony code has been removed or regenerated.
+choices remain for later milestones; the preserved legacy colony code is unchanged.
+
+### D3U extraction and tables (M4)
+
+`python main.py run <run-id>` now processes S04 and S05 after reference preparation.
+S04 depends on prepared sequences (S02), so annotation-only changes do not rescan
+DNA. It reads one chromosome into memory at a time and uses the legacy independent,
+case-insensitive, non-overlapping regex search for each selected motif. It does
+not implement chunked matching or parallel scans. Each chromosome has a durable,
+content-keyed checkpoint; an interrupted chromosome restarts while valid completed
+chromosomes are reused. Unknown scan progress reports match counts/activity,
+not an invented scanned-base percentage. Reading and completed-unit totals are measured.
+
+The legacy `start()+1`, `end()+1` coordinates, lowercase Core/Sequence values,
+`chr1` -> `chr01` table labels, browser URLs and pandas coordinate sorts are
+intentionally preserved. End_Locus is **not** a conventional inclusive endpoint.
+The eight retained columns are Core, Repeat, STR, Sequence, Start_Locus, End_Locus,
+Chromosome_Name and Link_to_Location. Migrated distance/colony column definitions,
+assignments and colony calls are commented in `analysis/d3u_pipeline.py`; their
+full original implementation stays in `legacy/colonies.py` for the M5 discussion.
+The unified D3U path does not execute colony analysis or produce colony tables.
+
+S05 builds per-chromosome individual and orientation-paired maps, integrated maps
+and raw count summaries. A selected single orientation does not trigger a scan
+for its absent partner. Empty selected maps have the same header and zero counts.
+Integrated maps concatenate chromosomes in the configured selection order.
+
+When table export is enabled, `output/d3u_tables.json` lists all four table
+families, signal/chromosome identities, counts and their actual locations.
+Local locations are run-relative; cache locations are typed references (see
+[shared cache](docs/SHARED_CACHE.md)). Files keep familiar legacy map basenames
+inside their checkpoint bundles. The index avoids copying large cached CSVs into
+each run. It is recreated on reuse and omitted when export is disabled; internal
+tables remain available to future statistics/plot adapters. `output/artifacts.json`
+also records the validated S04/S05 artifacts.
+
+Shared M4 results require the supported default reference profile, default
+chromosome selection and the twelve motifs in default order. Custom configurations
+remain run-local. Plot, binning, statistical and export-display changes do not
+invalidate extraction. Damaged derived maps are rebuilt from S04 without a FASTA
+rescan. New BH statistics excluding colony tests belong to M6, not this milestone.
+
+```bash
+python -m unittest tests.test_d3u_pipeline -v
+```
+
+M4 acceptance uses only tiny fixtures, including an actual legacy-process oracle;
+no full-genome D3U acceptance run is implied. The temporary hs1 local-transfer
+override remains active until the owner requests its restoration.
 
 ```bash
 python -m unittest tests.test_reference_preparation tests.test_pipeline_runner tests.test_genome_inputs tests.test_console_ui tests.test_run_config tests.test_setup_form tests.test_run_workspace -v

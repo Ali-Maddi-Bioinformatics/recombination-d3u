@@ -68,7 +68,7 @@ def chromosomes_default(config, selected):
 
 def stage_policy(stage_id, config, root):
     # New scientific adapters must declare their own relevant defaults first.
-    if stage_id not in ("S01", "S02", "S03"):
+    if stage_id not in ("S01", "S02", "S03", "S04", "S05"):
         return None
     selected = profile(config, root)
     if selected is None:
@@ -78,10 +78,18 @@ def stage_policy(stage_id, config, root):
                 if selected["assembly"] in ASSEMBLIES else "synthetic-demo-canonical-v1"}
     if not chromosomes_default(config, selected):
         return None
+    if stage_id in ("S04", "S05"):
+        from recombination.config.run_config import MOTIFS, validate_motifs
+        if validate_motifs(config["motifs"]) != MOTIFS:
+            return None
     if stage_id == "S03" and any(standard_asset(config, root, asset) is None for asset in ("chromosome_sizes", "cytobands")):
         return None
     from recombination.reference.reference_io import canonical_name
-    return {"profile": selected["id"], "chromosomes": [canonical_name(c, config["reference"]["species"]) for c in config["chromosomes"]]}
+    result = {"profile": selected["id"], "chromosomes": [canonical_name(c, config["reference"]["species"]) for c in config["chromosomes"]]}
+    if stage_id in ("S04", "S05"):
+        from recombination.analysis.d3u_pipeline import settings
+        result.update(settings(config))
+    return result
 
 
 def source_recipe(context, config, asset, *, checksum=None):

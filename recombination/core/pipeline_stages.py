@@ -22,6 +22,8 @@ def configuration_stage(context, config):
 
 
 def default_stages():
+    from recombination.analysis.d3u_pipeline import (extract, build_maps, finish_maps,
+                                                   hide_unrequested_exports, settings as d3u_settings)
     from recombination.reference.reference_preparation import (acquire, acquisition_settings, genome_settings, finish_acquisition,
                                        prepare_sequences, finish_sequences,
                                        prepare_annotations, finish_annotations)
@@ -33,7 +35,7 @@ def default_stages():
     stages = [
         Stage("S00", "Validate saved configuration", settings=lambda c: {
             "schema_version": c["schema_version"], "run_id": c["run"]["id"], "paths": c["paths"]},
-              handler=configuration_stage),
+              handler=configuration_stage, finalize=hide_unrequested_exports),
         Stage("S01", "Acquire or locate reference sources", ("S00",), enabled=any_analysis,
               version="m3-1", settings=genome_settings, handler=acquire, finalize=finish_acquisition),
         Stage("S02", "Prepare selected chromosome sequences", ("S01",), enabled=any_analysis,
@@ -41,12 +43,14 @@ def default_stages():
               handler=prepare_sequences, finalize=finish_sequences),
         Stage("S03", "Prepare and verify reference annotations", ("S02",), enabled=any_analysis,
               version="m3-1", settings=acquisition_settings, handler=prepare_annotations, finalize=finish_annotations),
-        Stage("S04", "Extract D3U occurrences", ("S03",), enabled=d3u,
-              settings=lambda c: {"motifs": c["motifs"]},
-              unavailable="D3U extraction integration is scheduled for M4; reference preparation is complete."),
-        Stage("S05", "Build D3U maps and summaries", ("S04",), enabled=d3u),
+        Stage("S04", "Extract D3U occurrences", ("S02",), enabled=d3u,
+              version="m4-legacy-1", settings=d3u_settings, handler=extract, content_units=True),
+        Stage("S05", "Build D3U maps and summaries", ("S04",), enabled=d3u,
+              version="m4-legacy-1", settings=d3u_settings, handler=build_maps, finalize=finish_maps,
+              content_units=True),
         Stage("S06", "Build genomic bins", ("S05",), enabled=lambda c: stats(c) or plots(c),
-              settings=lambda c: {"bin_size_bp": c["analysis"]["bin_size_bp"]}),
+              settings=lambda c: {"bin_size_bp": c["analysis"]["bin_size_bp"]},
+              unavailable="D3U extraction/maps are complete; binning and statistics integration is scheduled for M6."),
         Stage("S07", "Compute D3U statistics and regional annotations", ("S06", "S03"), enabled=stats,
               settings=lambda c: c["analysis"]),
         Stage("S08", "Render D3U Circos figures", ("S06", "S03"), enabled=plots,
@@ -86,7 +90,7 @@ def reference_stages_for(config, root):
     stages = stages_for(config)
     stages[1] = replace(stages[1], inputs=lambda c: local_inputs(c, root, ("source",)))
     stages[3] = replace(stages[3], inputs=lambda c: local_inputs(c, root, ("chromosome_sizes", "cytobands")))
-    for index in (1, 2, 3):
+    for index in (1, 2, 3, 4, 5):
         stage_id = stages[index].id
         stages[index] = replace(stages[index], shared=lambda c, stage_id=stage_id: stage_policy(stage_id, c, root))
     return stages

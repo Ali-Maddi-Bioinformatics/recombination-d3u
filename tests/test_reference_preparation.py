@@ -100,8 +100,9 @@ class PreparationTests(unittest.TestCase):
     def assert_prepared(self, state):
         for stage in ("S00", "S01", "S02", "S03"):
             self.assertEqual(state["stages"][stage]["state"], "completed", state["stages"][stage])
-        self.assertEqual(state["stages"]["S04"]["state"], "blocked")
-        self.assertIn("M4", state["stages"]["S04"]["reason"])
+        self.assertEqual(state["stages"]["S04"]["state"], "completed")
+        self.assertEqual(state["stages"]["S05"]["state"], "completed")
+        self.assertIn("M6", state["stages"]["S06"]["reason"])
 
     def test_local_fasta_prepares_lengths_bands_and_stable_configuration(self):
         code, state = self.run_pipeline()
@@ -120,7 +121,7 @@ class PreparationTests(unittest.TestCase):
         _, state = self.run_pipeline()
         self.assert_prepared(state)
         self.assertEqual(self.path.read_bytes(), before)
-        self.assertEqual(state["summary"]["reused"], 4)
+        self.assertEqual(state["summary"]["reused"], 6)
         for path in (self.root / "output").rglob("*.json"):
             self.assertNotIn(str(self.workspace), path.read_text(encoding="utf-8"))
 
@@ -342,7 +343,7 @@ class PreparationTests(unittest.TestCase):
         self.assertEqual(code, 3)
         self.assertIn("Prepared selected chromosomes", console.getvalue())
         self.assertIn("3 / 3 chromosomes", console.getvalue())
-        self.assertIn("M4", console.getvalue())
+        self.assertIn("M6", console.getvalue())
         self.assertNotIn(str(self.workspace), console.getvalue())
 
     def test_demo_can_be_created_and_run_without_network(self):
@@ -366,7 +367,7 @@ class PreparationTests(unittest.TestCase):
             partial.write_bytes(b"0" * 32 + b"  hs1.fa.gz\n" if url.endswith("md5sum.txt") else gzip.compress(FASTA))
             return partial
 
-        with patch.object(preparation, "download", fake_download):
+        with patch.object(preparation, "download", fake_download), patch.object(preparation, "hs1_local_source", return_value=None):
             _, state = self.run_pipeline()
         self.assertEqual(state["stages"]["S01"]["state"], "failed")
         self.assertIn("checksum", state["stages"]["S01"]["reason"])

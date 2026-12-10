@@ -112,6 +112,7 @@ class Stage:
     unavailable: str = "The handler for this stage has not been integrated yet."
     finalize: object = None
     shared: object = None
+    content_units: bool = False
 
 
 def ordered(stages):
@@ -324,7 +325,7 @@ class Runner:
     def artifact_name(item):
         return Path(item.get("member", item.get("path", ""))).name
 
-    def receipt(self, path, signature):
+    def receipt(self, path, signature, *, content_units=False):
         try:
             value = read_json(path)
             if (value["version"] != VERSION or value["signature"] != signature
@@ -333,9 +334,11 @@ class Runner:
             seen = set()
             for artifact in value["artifacts"]:
                 target = self.resolve_artifact(artifact)
-                # Receipt paths must remain in their own stage/signature directory.
+                # Content-keyed units may live in sibling signatures of this
+                # same stage, never another stage or an input directory.
                 if artifact.get("storage") != "cache":
-                    contained_path(to_relative(target, path.parent), path.parent)
+                    boundary = path.parent.parent if content_units else path.parent
+                    contained_path(to_relative(target, boundary), boundary)
                 if target in seen or target.is_symlink() or not target.is_file():
                     return None
                 seen.add(target)
@@ -491,7 +494,7 @@ class Runner:
                                 "parents": {key: value["completion_id"] for key, value in parents.items()}}
                     signature = digest(identity)
                     receipt_path = self.path("pipeline/%s/%s/complete.json" % (stage.id, signature))
-                    receipt = self.receipt(receipt_path, signature)
+                    receipt = self.receipt(receipt_path, signature, content_units=stage.content_units)
                     if receipt is not None and isinstance(receipt.get("completion_id"), str):
                         self.finalize(stage, Context(self, stage, signature), receipt)
                         self.transition(stage.id, "completed", "SKIP", "Validated outputs reused.",

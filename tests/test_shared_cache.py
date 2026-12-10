@@ -63,8 +63,8 @@ class SharedCacheTests(unittest.TestCase):
         self.run_pipeline(first)
         with patch("recombination.reference.reference_preparation.fasta_parts", side_effect=AssertionError("must not scan")):
             runner = self.run_pipeline(second)
-        self.assertEqual(runner.state["summary"]["reused"], 3)
-        self.assertTrue(all(runner.state["stages"][stage]["storage"] == "cache" for stage in ("S01", "S02", "S03")))
+        self.assertEqual(runner.state["summary"]["reused"], 5)
+        self.assertTrue(all(runner.state["stages"][stage]["storage"] == "cache" for stage in ("S01", "S02", "S03", "S04", "S05")))
         left, right = rc.load_config(first), rc.load_config(second)
         self.assertEqual(left["reference"]["source"], right["reference"]["source"])
         self.assertEqual(left["reference"]["cytobands"], right["reference"]["cytobands"])
@@ -81,7 +81,7 @@ class SharedCacheTests(unittest.TestCase):
         self.run_pipeline(path)
         before = path.read_bytes()
         second = self.run_pipeline(path)
-        self.assertEqual(second.state["summary"]["reused"], 4)
+        self.assertEqual(second.state["summary"]["reused"], 6)
         self.assertEqual(path.read_bytes(), before)
 
     def test_custom_figure_dpi_preserves_reference_cache_hits(self):
@@ -91,7 +91,7 @@ class SharedCacheTests(unittest.TestCase):
         config["outputs"]["dpi"] = 300
         atomic_json(path, config)
         runner = self.run_pipeline(path)
-        self.assertEqual(runner.state["summary"]["reused"], 3)
+        self.assertEqual(runner.state["summary"]["reused"], 5)
 
     def test_equivalent_chromosome_aliases_share_the_same_default_result(self):
         self.run_pipeline(self.demo())
@@ -99,7 +99,7 @@ class SharedCacheTests(unittest.TestCase):
         config = rc.load_config(path)
         config["chromosomes"] = ["chr01", "chr02", "chrM"]
         atomic_json(path, config)
-        self.assertEqual(self.run_pipeline(path).state["summary"]["reused"], 3)
+        self.assertEqual(self.run_pipeline(path).state["summary"]["reused"], 5)
 
     def test_custom_chromosomes_are_private_and_cannot_mutate_cache(self):
         original = self.demo()
@@ -128,7 +128,7 @@ class SharedCacheTests(unittest.TestCase):
         config["reference"]["cytobands"] = {"kind": "local", "location": "input/custom.tsv"}
         atomic_json(path, config)
         runner = self.run_pipeline(path)
-        self.assertEqual(runner.state["summary"]["reused"], 2)
+        self.assertEqual(runner.state["summary"]["reused"], 4)
         self.assertNotIn("storage", runner.state["stages"]["S03"])
 
     def test_cache_off_keeps_all_generated_outputs_in_run(self):
@@ -157,7 +157,7 @@ class SharedCacheTests(unittest.TestCase):
         shutil.copytree(self.workspace / "cache", moved / "cache")
         shutil.copytree(path.parent, moved / path.parent.name)
         destination = moved / path.parent.name / "input.json"
-        self.assertEqual(self.run_pipeline(destination).state["summary"]["reused"], 4)
+        self.assertEqual(self.run_pipeline(destination).state["summary"]["reused"], 6)
 
     def test_corruption_repaired_and_strict_verification_detects_preserved_metadata(self):
         path = self.demo()
@@ -320,6 +320,8 @@ class SharedCacheTests(unittest.TestCase):
         base = "http://127.0.0.1:%d" % server.server_port
         self.enterContext(patch.dict(ASSEMBLIES, {"hs1": {"label": "Synthetic HTTP hs1 test fixture",
             "genome": base + "/" + source_name, "chromosome_sizes": base + "/sizes", "cytobands": base + "/bands"}}))
+        # Exercise only this loopback HTTP fixture; keep the real local override untouched.
+        self.enterContext(patch("recombination.reference.reference_io.HS1_TRANSFER_SOURCE", base + "/" + source_name))
         return server
 
     def standard_run(self):
@@ -335,7 +337,7 @@ class SharedCacheTests(unittest.TestCase):
         with patch("recombination.reference.reference_preparation.download", side_effect=AssertionError("no second download")):
             runner = self.run_pipeline(second)
         self.assertEqual(len(server.requests), requests)
-        self.assertEqual(runner.state["summary"]["reused"], 3)
+        self.assertEqual(runner.state["summary"]["reused"], 5)
         self.assertFalse(list(second.parent.rglob("*.fa")))
         self.assertFalse(list(second.parent.rglob("*.gz")))
 
