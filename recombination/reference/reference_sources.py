@@ -66,6 +66,9 @@ def identify_reference(source, config_path):
     """Use a provider URL or a single adjacent assembly report, never a basename."""
     if source["kind"] == "url":
         return url_identity(source["location"])
+    if isinstance(source["location"], dict):
+        # A cache reference is provenance, not fresh biological evidence.
+        return {}
     path = Path(source["location"]).expanduser()
     if not path.is_absolute():
         path = Path(config_path).resolve().parent / path

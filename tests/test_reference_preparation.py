@@ -288,8 +288,8 @@ class PreparationTests(unittest.TestCase):
         from recombination.core.pipeline_runner import Context
         original = Context.unit
 
-        def stop_after_first(context, name, producer, validator):
-            result = original(context, name, producer, validator)
+        def stop_after_first(context, name, producer, validator, **kwargs):
+            result = original(context, name, producer, validator, **kwargs)
             if context.stage.id == "S02":
                 raise KeyboardInterrupt()
             return result

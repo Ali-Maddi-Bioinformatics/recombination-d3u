@@ -1,6 +1,7 @@
 """Approved 21-question console form; no network or genome processing."""
 
 import math
+from recombination.core.artifact_refs import display_location
 from pathlib import Path
 from textwrap import dedent
 
@@ -120,6 +121,14 @@ def source_question(reference, path, input_fn, pending_imports=None):
         candidates = current + previous
         explanation = ("    Select an existing genome input, a suggested genome URL, or enter your own path or URL.\n"
                        "    Existing inputs are inspected in input/genome; identity/content verification is still required.\n")
+        if known:
+            from recombination.core.shared_cache import SharedCache
+            from recombination.reference.cache_policy import PROFILE_VERSION
+            available = SharedCache(Path(path).resolve().parent.parent).preview(
+                PROFILE_VERSION + ":" + canonical_assembly(reference["assembly"]), known["genome"])
+            explanation += ("\n    Shared cache: a matching standard genome is registered; integrity is checked during run.\n"
+                            if available else "\n    Shared cache: no matching standard genome is registered yet.\n")
+            explanation += "    The suggested standard source uses shared data when valid and downloads it only when needed.\n"
         if not current:
             explanation += "\n    No genome FASTA files, compressed genome archives, or chromosome folders were detected in input/genome.\n"
         if not previous:
@@ -213,7 +222,7 @@ def review_identity(reference, path, input_fn):
         records[field] = {"status": status, "selected": selected, "reported": reported,
                           "evidence": detected.get("evidence")}
     reference["verification"] = records
-    print("\n    Input location:\n      " + ui.styled(reference["source"]["location"], "answer"))
+    print("\n    Input location:\n      " + ui.styled(display_location(reference["source"]["location"]), "answer"))
     print("    Input type:\n      " + reference["source"]["kind"])
     print("    Species:\n      " + ui.styled(reference["species"], "answer"))
     print("    Assembly:\n      " + ui.styled(reference["assembly"], "answer"))
@@ -299,11 +308,11 @@ def summary(config, path):
     def source(asset):
         value = ref[asset]
         if isinstance(value, dict):
-            return value["location"] or ("Calculate" if value["kind"] == "calculate" else "Prepare later")
+            return display_location(value["location"]) if value["location"] else ("Calculate" if value["kind"] == "calculate" else "Prepare later")
         return value or "Prepare later"
     group("Reference", [("Species", ref["species"]), ("Species verification", status("species")),
         ("Assembly", ref["assembly"]), ("Assembly verification", status("assembly")),
-        ("Input type", ref["source"]["kind"]), ("Input location", ref["source"]["location"]),
+        ("Input type", ref["source"]["kind"]), ("Input location", display_location(ref["source"]["location"])),
         ("Chromosome lengths", source("chromosome_sizes")), ("Cytobands", source("cytobands"))])
     group("Search", [("Chromosomes", ",".join(config["chromosomes"])), ("D3U patterns", ",".join(config["motifs"]))])
     analysis = config["analysis"]

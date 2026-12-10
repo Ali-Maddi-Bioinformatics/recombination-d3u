@@ -1,0 +1,156 @@
+# Workspace shared cache
+
+Implemented from the owner-approved design on 2026-12-09. See
+[README](../README.md) for commands, [project structure](PROJECT_STRUCTURE.md)
+for source locations, and [development plan](DEVELOPMENT_PLAN.md) for pending
+scientific milestones. The implementation uses only the Python standard library.
+
+## Policy
+
+Decisions are made for each artifact, not for the entire run. The curated human
+profiles are `human-defaults-v1:hs1` and `human-defaults-v1:hg38`. Eligibility
+requires human identity, the corresponding catalogue genome URL, and no explicit
+identity override. Custom genome inputs stay local. Standard annotation downloads
+can be shared independently; normalized S03 results additionally require the
+standard annotation choices and chromosome selection. A verified synthetic demo
+profile is isolated from human data and uses exact, embedded fixture content.
+
+S01-S03 support whole-stage cache hits. Default chromosome units can also be
+reused when a run requests a custom chromosome subset; the subset's aggregate
+and prepared directory remain private. A private copy is used for files exposed
+inside that run, so editing them cannot alter shared cached data. Changing plot
+DPI, motif selection or unrelated analysis settings does not invalidate reference
+preparation. Future D3U/statistics/plot adapters must explicitly declare relevant
+defaults, inputs, software dependencies and method versions before enabling
+sharing; no unimplemented scientific stage is treated as completed.
+
+## Layout and identity
+
+```text
+workspace/
+  cache/
+    objects/<sha256-prefix>/<sha256>       # Unique file bytes
+    artifacts/<recipe-id>/manifest.json   # Completed file bundle
+    artifacts/<recipe-id>/data/           # Named, cache-managed file views
+    artifacts/<stage-id-hash>/stage.json  # Completed shared stage
+    catalog/profiles/                     # Source hints for the setup form
+    catalog/verified/                     # Integrity screening records
+    work/                                # Unpublished and resumable work
+    locks/                               # OS-released per-recipe/object locks
+    quarantine/                          # Invalid data retained for diagnosis
+  <run-id>/
+    input.json
+    input/                               # Private/custom inputs
+    output/state.json                    # Run-specific state
+    output/artifacts.json                # References used by completed stages
+    output/logs/                         # Run-specific events
+```
+
+File bytes are addressed by SHA-256. Artifact recipes identify the source
+profile/version, relevant parameters, method/code identity and upstream content
+identity. Shared keys exclude run IDs, output locations, parent completion UUIDs
+and timestamps. Stage code identity conservatively includes the adapter module
+and reference parser; code changes may require recomputation even if they do not
+change scientific results. Raw download recipes remain separate, permitting
+reuse of a verified source without repeating its HTTP transfer.
+
+Recognized UCSC genome downloads retain the existing provider MD5 check. The
+provider checksum snapshot is pinned by the source/profile recipe; ordinary runs
+do not silently refresh a published reference. New source/profile releases need
+new identity. Cached scientific manifests contain cache references rather than
+producer-run paths or private logs. Directory collections describe registered
+files and can expose a cache-managed chromosome directory without making one
+genome-sized directory for every run.
+
+Cache-internal named views use hard links to objects when available. They stay
+inside the cache and are application-managed immutable data. Files copied into
+a private run never use writable hard links to shared data. Where hard links are
+unavailable, internal views use copies, so physical space savings are smaller.
+
+## Configuration and paths
+
+New templates use schema 4 and contain:
+
+```json
+"cache": {
+  "mode": "default_only",
+  "profile": "human-defaults-v1"
+}
+```
+
+`off` forces run-local generation. A URL may then be downloaded again. Schema 3
+local inputs remain readable. Successful cache-backed reference updates upgrade
+the input to version 4, retain its original source/history and keep the run ID
+and paths. Existing legacy datasets are not moved or deleted. Existing old-format
+outputs are not automatically imported into the cache; a valid new shared result
+is built on the first miss. Large-data migration/import is separate work.
+
+A local `location` remains a run-relative string. A shared location is:
+
+```json
+{
+  "storage": "cache",
+  "artifact_id": "<64-character-hex-recipe-id>",
+  "member": "genome.fa.gz"
+}
+```
+
+Member `.` names a registered directory bundle. The cache resolver constructs
+the path inside the selected workspace. Absolute paths, parent traversal,
+unregistered members and redirected cache locations are rejected. The ordinary
+run path resolver remains confined to the run. Moving a run **with its referenced
+workspace cache** preserves bindings. Moving only a cache-backed run does not
+make its shared input self-contained; keep the cache or regenerate the required
+standard assets. A portable export command is not implemented.
+
+## Publication, resume and integrity
+
+Default cache misses build in cache work directories. A unit is validated before
+its file objects and bundle manifest are atomically published; only the completed
+manifest is eligible for reuse. Completed units survive interruption. Shared HTTP
+partials live under cache work and can be resumed by another run using the
+existing ETag/Last-Modified and range checks. New processes wait on the same
+per-artifact OS lock, report `CACHE_WAIT`, and recheck after acquiring the lock.
+Writers acquire stage, unit and object locks in that order. Ctrl+C cancels waits;
+OS locks release when a process exits. No network-wide/NFS locking guarantee is
+claimed: this implementation targets the local workspace filesystem.
+
+Content hashes are calculated when publishing. Normal reuse screens immutable
+objects by size, modification/change time and registered content identity. A
+changed file is rehashed; unchanged metadata can reuse a prior hash verification.
+This is not protection against an administrator deliberately preserving file
+metadata. `run <run-id> --verify-inputs` also forces full shared-content checking
+for that invocation. Long checks report progress. Cache views must match the
+registered object, and copied views are checked separately. Invalid artifacts
+are not reused; affected entries are retained in quarantine while rebuilding.
+
+Stage finalization runs after both new publication and a shared-stage hit. This
+repairs interruption between completing an artifact and updating input.json.
+Each run retains its own completed/blocked/failed/interrupted state and provenance;
+`CACHE_HIT` does not replace the stage state. A hit completes the stage and emits
+`SKIP`. Cache misses, publication and waiting have explicit console/events actions.
+
+## Inspection, retention and acceptance
+
+```bash
+python main.py cache status
+python main.py init --demo
+python main.py run <first-demo-run-id>
+python main.py init --demo
+python main.py run <second-demo-run-id>
+python main.py run <second-demo-run-id> --verify-inputs
+```
+
+The second independent demo run reuses S01-S03; S00 validates its own input.
+The same run's next launch can reuse all four. `cache status` is read-only and
+counts object payload bytes and completed bundles. This count excludes work,
+quarantine, metadata and fallback copies. No automatic cleanup or eviction is
+implemented. Deleting a run does not delete shared objects.
+
+Tests use small deterministic genomes, an isolated loopback HTTP server and real
+child processes. They exercise cross-run reuse/no repeated parsing, curated-source
+single download and MD5 validation, cross-run HTTP resume, private-output isolation,
+cache-off behavior, corruption/recovery, path confinement, deduplication, concurrent
+single-writer publication, interrupted publication, schema compatibility and
+workspace relocation. No full human genome download or scientific scan is part
+of this cache implementation acceptance.

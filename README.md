@@ -43,6 +43,9 @@ migration.
 | `main.py` | Thin run configuration/pipeline entry point and compatibility export for the former driver. | Setup, validation, and resumable traversal of confined runs |
 | `recombination/__main__.py` | Package entry point with the same CLI. | `python -m recombination --help` |
 | `recombination/core/project_paths.py` | Stable project data root, independent of cwd or module location. | Shared internal constant |
+| `recombination/core/shared_cache.py` | Shared content objects, completed artifact bundles, integrity checks and per-artifact locks. | Workspace cache store |
+| `recombination/core/artifact_refs.py` | Controlled resolution of run-local and shared-cache references. | Keeps user paths confined |
+| `recombination/reference/cache_policy.py` | Versioned standard-reference eligibility and artifact/method identities. | Per-stage/per-artifact policy |
 | `recombination/config/run_config.py` | Provisional versioned input contract, stable run identity, path resolution, ownership checks, and prerequisite availability. | Standard-library API for CLI or form clients |
 | `recombination/cli/config_cli.py` | Template creation, guided setup, and configuration validation through the console. | Dispatched by `main.py` |
 | `recombination/core/pipeline_runner.py` | Dependency traversal, durable state, checked artifacts, unit checkpoints, exclusive writer lock and structured events. | Standard-library stage adapter API |
@@ -376,14 +379,16 @@ network requests or sequence scans; S01-S03 check resource availability and
 sequence/annotation compatibility during `run`. Local metadata links cannot escape
 the run. The review shows chosen values and paths before saving.
 
-New configurations use schema version 3:
+New configurations use schema version 4. Version 3 local-input configurations
+remain readable; cache-backed updates use version 4:
 
 | Field | Meaning |
 |---|---|
-| `schema_version` | Integer `3`; older layouts require explicit migration |
+| `schema_version` | Integer `4` for new runs; version `3` remains readable |
+| `cache` | `mode`: `default_only` (default) or `off`; versioned profile `human-defaults-v1` |
 | `run` | Generated `id` matching the run folder, optional `title`, ISO `created_at` |
 | `paths` | `input_dir` is `input`; `output_dir` defaults to `output`, separate from input |
-| `reference.source` | `{kind, location}`: `fasta`, `chromosome_directory`, or `url` |
+| `reference.source` | `{kind, location}`: `fasta`, `chromosome_directory`, or `url`; prepared location can be a structured cache reference |
 | `reference.chromosome_sizes` | `{kind, location}`: `url`, `local`, or `calculate` (null location) |
 | `reference.cytobands` | `{kind, location}`: `url`, `local`, or `deferred` (null location) |
 | `reference.verification` | Species/assembly records with `status`, `selected`, `reported`, `evidence` |
@@ -394,14 +399,14 @@ New configurations use schema version 3:
 | `optional_analyses` | Boolean `cenp_b`, enabled by default |
 
 Unknown fields, duplicate JSON keys, invalid numbers and escaping paths are
-rejected. Moving the entire run folder (keeping its ID) preserves its internal
-relative paths. Old source data, configurations and results are not silently
+rejected. Moving a local run preserves its internal relative paths; a shared-cache
+run also needs its referenced workspace cache. Old source data and results are not silently
 moved, migrated or regenerated. The Git ignore rule excludes `workspace/`.
 
 Future preparation stages can call
 `recombination.config.run_config.record_prepared_reference(input_file, asset, local_path, kind=..., validator=...)`.
-The artifact must be inside this run and pass the required stage content
-validator before an atomic input update. Downloaded genomes become local
+The artifact must be inside this run or a registered workspace cache bundle and
+pass the required stage content validator before an atomic input update. Downloaded genomes become local
 `fasta` sources; split genomes become `chromosome_directory`. Prepared lengths
 and cytobands become local sources too. Updates preserve run identity and
 original-source history. Failure leaves input unchanged; identical updates do
@@ -454,9 +459,10 @@ unvisited stages remain pending. A stage failure blocks its consumers while
 independent work can continue. Console output shows each stage/action and a
 final count; events also support a future web client.
 
-Reuse requires matching relevant settings, method version, upstream completion
-identity and verified output bytes. Generated outputs are SHA-256 checked on
-every reuse, including same-size corruption. Local inputs declared by future
+Private reuse requires matching relevant settings, method version, upstream completion
+identity and verified output bytes. Private generated outputs are SHA-256 checked on
+every reuse, including same-size corruption; shared outputs use the integrity
+policy in the cache section below. Local inputs declared by future
 adapters are initially hashed in 4 MiB blocks. Later launches reuse their hash
 only when size, modification time and change time are unchanged. This metadata
 screen is a performance policy, not proof against deliberately preserved file
@@ -529,9 +535,10 @@ For a real saved run, the same `run <run-id>` command performs:
    reported as unavailable centromere boundaries. Deferred cytobands explicitly
    block S03 until a compatible source is supplied.
 
-Prepared chromosome files are available under
-`input/genome/chromosomes-<signature>/`. Receipts and generated annotation CSV,
-TSV and `reference_report.json` remain under `output/pipeline/`. Run-local views
+Private prepared chromosome files are available under
+`input/genome/chromosomes-<signature>/`. Private receipts and generated annotation CSV,
+TSV and `reference_report.json` remain under `output/pipeline/`. Standard default
+reference data now live in the workspace shared cache, described below. Run-local views
 use hard links to newly generated pipeline files where supported, avoiding
 duplicate genome-sized storage; a streamed-copy fallback works without hard
 links. Original user-supplied sequence files are not linked for writing or edited.
@@ -578,6 +585,39 @@ The unit suite uses small local fixtures and a loopback HTTP server. Full-genome
 acceptance is a separate, explicitly authorized operation, after those tests.
 Provider formats: [UCSC hs1 downloads](https://hgdownload.soe.ucsc.edu/goldenPath/hs1/bigZips/)
 and [UCSC API documentation](https://genome.ucsc.edu/goldenPath/help/api.html).
+
+### Shared default-reference cache
+
+Standard hs1/hg38 reference artifacts can be reused by independent runs from
+`workspace/cache`, without a new genome-sized copy in each run. Cache identity
+uses the source/profile, relevant parameters, method/code and upstream content;
+run IDs/timestamps/output locations do not enter shared keys. S01-S03 are
+integrated now. Later scientific adapters must declare their cache contracts
+when they are implemented. Custom genomes/results remain private, and changing
+only figure DPI preserves shared reference reuse.
+
+The default `cache.mode` is `default_only`; `off` requests private generation.
+Shared locations are stored as registered artifact IDs and member names in
+input.json/history and output/artifacts.json. User paths still reject absolute
+locations and parent traversal. The setup form reports whether a matching
+standard source is registered; actual integrity is checked during `run`.
+
+```bash
+python main.py cache status
+python main.py init --demo
+python main.py run <first-demo-run-id>
+python main.py init --demo
+python main.py run <second-demo-run-id>
+```
+
+The second demo run reports S01-S03 shared-cache hits. The demo profile is
+synthetic and separate from human reference profiles. Both runs still stop
+before unimplemented scientific stages. Normal cache reuse uses metadata-screened
+content hashes; `--verify-inputs` forces full content checks. Partial transfers
+can resume across runs, and concurrent runs wait for a single producer. No
+automatic cache deletion, legacy-data migration or full-genome acceptance run
+is performed. See [shared-cache design and behavior](docs/SHARED_CACHE.md) for
+storage, configuration, integrity policy and portability limitations.
 
 ### Retained legacy post-processing implementation
 

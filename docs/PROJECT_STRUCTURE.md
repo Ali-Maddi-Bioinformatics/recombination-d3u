@@ -20,12 +20,15 @@ recombination/                  # Importable application package
     path_utils.py
     pipeline_runner.py
     pipeline_stages.py
+    shared_cache.py              # Workspace objects, bundles and writer locks
+    artifact_refs.py             # Controlled local/cache reference resolver
   reference/                    # Genome/reference acquisition and preparation
     reference_sources.py
     genome_inputs.py
     reference_io.py
     reference_preparation.py
     reference_demo.py
+    cache_policy.py              # Versioned eligibility and source identities
   analysis/                     # Standalone scientific analysis/plot modules
     cenp_b_analysis.py
     cenp_b_plots.py
@@ -40,6 +43,7 @@ tools/                          # Independent maintenance utilities
 tests/                          # Synthetic regression and layout checks
 docs/                           # Architecture, development plan and design notes
 workspace/                      # Ignored run data; existing locations retained
+  cache/                        # Shared default-reference objects and manifests
   <run-id>/
     input.json
     input/
@@ -116,3 +120,10 @@ CLI and imports scientific dependencies only when explicitly called.
 Run reuse depends on method/settings/input/output identity rather than Python
 source-directory names. Stage method versions and artifact formats are not
 changed by this reorganization. Existing valid run receipts remain reusable.
+
+Shared caching was added subsequently; see [SHARED_CACHE.md](SHARED_CACHE.md).
+S01-S03 may now reference immutable cache bundles instead of generating private
+copies. Schema 4 supports those references and still reads local schema 3 runs.
+The cache resolver is separate from the run-local path resolver. Existing data
+are not moved by the cache implementation; cache cleanup/portable export remain
+separate work. `tests/test_shared_cache.py` covers cross-run/cache acceptance.

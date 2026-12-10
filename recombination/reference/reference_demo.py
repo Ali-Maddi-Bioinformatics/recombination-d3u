@@ -4,6 +4,7 @@ import gzip
 
 from recombination.core.path_utils import contained_path
 from recombination.config.run_config import new_template, save_new_config, reserve_output
+from recombination.reference.cache_policy import DEMO_FASTA, DEMO_BANDS
 
 
 def create_demo(workspace):
@@ -16,9 +17,7 @@ def create_demo(workspace):
         "chromosome_sizes": {"kind": "calculate", "location": None},
         "cytobands": {"kind": "local", "location": "input/demo_cytobands.tsv"}})
     save_new_config(config, path)
-    contained_path("input/genome/demo.fa.gz", path.parent).write_bytes(gzip.compress(
-        b">1 synthetic-only\nACGTacgtNN\n>chr02 synthetic-only\nATATATRY\n>MT synthetic-only\nACGT\n"))
-    contained_path("input/demo_cytobands.tsv", path.parent).write_text(
-        "chr1\t0\t5\tp1\tgneg\nchr1\t5\t10\tq1\tacen\nchr2\t0\t8\tp1\tacen\n", encoding="utf-8")
+    contained_path("input/genome/demo.fa.gz", path.parent).write_bytes(gzip.compress(DEMO_FASTA, mtime=0))
+    contained_path("input/demo_cytobands.tsv", path.parent).write_bytes(DEMO_BANDS)
     reserve_output(config, path)
     return config, path

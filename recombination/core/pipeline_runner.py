@@ -111,6 +111,7 @@ class Stage:
     handler: object = None
     unavailable: str = "The handler for this stage has not been integrated yet."
     finalize: object = None
+    shared: object = None
 
 
 def ordered(stages):
@@ -150,14 +151,21 @@ class Context:
         self.base = runner.path("pipeline/%s/%s" % (stage.id, signature))
         self.artifacts = []
         self.units = set()
+        self.shared_recipe = runner.shared_recipes.get(stage.id)
 
     def progress(self, reason, completed=None, total=None, unit="", force=False):
         self.runner.progress(self.stage.id, reason, completed, total, unit, force)
 
-    def unit(self, name, producer, validator):
+    def unit(self, name, producer, validator, *, shared=None):
         if not re.fullmatch(r"[A-Za-z0-9_-]+", name) or name in self.units:
             raise StageError("Checkpoint names must be safe and unique within a stage.")
         self.units.add(name)
+        recipe = shared if shared is not None else ({"role": "unit", "stage": self.shared_recipe, "unit": name}
+                                                   if self.shared_recipe is not None else None)
+        if recipe:
+            paths = self.runner.cache.unit(recipe, producer, validator)
+            self.artifacts.extend(self.runner.artifact(path) for path in paths)
+            return paths
         relative = "pipeline/%s/%s/units/%s" % (self.stage.id, self.signature, name)
         receipt = self.runner.path(relative + "/complete.json")
         previous = self.runner.receipt(receipt, self.signature)
@@ -209,9 +217,13 @@ class Runner:
         self.hashes = {}
         self.progress_times = {}
         self.active_stage = None
+        self.shared_recipes = {}
         self.stored = load_config(self.config_path)
         validate_config(self.stored, self.config_path)
         self.output_relative = self.stored["paths"]["output_dir"]
+        from recombination.core.shared_cache import SharedCache
+        self.cache = SharedCache(self.root.parent, checksum=self.checksum, strict=verify_inputs,
+                                 event=lambda action, reason: self.event(self.active_stage, "running", action, reason))
         self.state = {"version": VERSION, "run_id": self.stored["run"]["id"],
                       "stages": {}, "input_identities": {}}
 
@@ -279,10 +291,28 @@ class Runner:
         self.event(stage, state, action, reason, **extra)
 
     def artifact(self, path):
+        if self.root not in path.parents:
+            ref = self.cache.for_path(path)
+            return {**ref, "size": path.stat().st_size, "sha256": self.checksum(path)}
         relative = to_relative(path, self.root)
         # All generated artifacts belong to this runner's output namespace.
         contained_path(to_relative(path, self.path("pipeline")), self.path("pipeline"))
         return {"path": relative, "size": path.stat().st_size, "sha256": self.checksum(path)}
+
+    def resolve_artifact(self, item):
+        from recombination.core.shared_cache import reference
+        if reference(item):
+            value = {k: item[k] for k in ("storage", "artifact_id", "member")}
+            path = self.cache.resolve(value)
+            registered = next((f for f in self.cache.lookup(value["artifact_id"])["files"] if f["name"] == value["member"]), None)
+            if registered is None or any(item.get(key, registered[key]) != registered[key] for key in ("sha256", "size")):
+                raise StageError("Shared receipt disagrees with its registered content identity.")
+            return path
+        return contained_path(item["path"], self.root)
+
+    @staticmethod
+    def artifact_name(item):
+        return Path(item.get("member", item.get("path", ""))).name
 
     def receipt(self, path, signature):
         try:
@@ -292,19 +322,27 @@ class Runner:
                 return None
             seen = set()
             for artifact in value["artifacts"]:
-                target = contained_path(artifact["path"], self.root)
+                target = self.resolve_artifact(artifact)
                 # Receipt paths must remain in their own stage/signature directory.
-                contained_path(to_relative(target, path.parent), path.parent)
+                if artifact.get("storage") != "cache":
+                    contained_path(to_relative(target, path.parent), path.parent)
                 if target in seen or target.is_symlink() or not target.is_file():
                     return None
                 seen.add(target)
-                if target.stat().st_size != artifact["size"] or self.checksum(target) != artifact["sha256"]:
+                if target.stat().st_size != artifact["size"] or (artifact.get("storage") != "cache" and self.checksum(target) != artifact["sha256"]):
                     return None
             return value
         except (OSError, ValueError, KeyError, TypeError):
             return None
 
     def input_identity(self, relative):
+        from recombination.core.shared_cache import reference
+        if reference(relative):
+            path = self.cache.resolve(relative)
+            if not path.is_file():
+                raise StageError("A declared shared input must name a registered file.")
+            item = next(f for f in self.cache.lookup(relative["artifact_id"])["files"] if f["name"] == relative["member"])
+            return {**relative, "sha256": item["sha256"]}
         path = contained_path(relative, self.root)
         relative = to_relative(path, self.root)
         try:
@@ -392,6 +430,10 @@ class Runner:
             if latest["paths"]["output_dir"] != self.output_relative:
                 raise ConfigError("Output selection changed; restart this command.")
             self.stored = latest
+            self.shared_recipes.clear()
+            self.hashes.clear()
+            self.cache.verified.clear()
+            self.progress_times.clear()
             if callable(self.stage_source):
                 self.stages = ordered(self.stage_source(latest))
             reserve_output(self.stored, self.config_path)
@@ -423,6 +465,16 @@ class Runner:
                     self.transition(stage.id, "blocked", "BLOCKED", "Waiting for: " + ", ".join(blocked))
                     continue
                 try:
+                    shared_settings = stage.shared(self.stored) if stage.shared else None
+                    if shared_settings is not None and stage.handler is not None:
+                        from recombination.reference.cache_policy import method_fingerprint
+                        self.shared_recipes[stage.id] = {"role": "stage", "stage": stage.id,
+                            "method": method_fingerprint(stage), "settings": shared_settings,
+                            "parents": {key: sorted([self.artifact_name(a), a["sha256"], a["size"]] for a in value["artifacts"])
+                                        for key, value in parents.items() if key != "S00"}}
+                        with self.cache.lock(self.cache.key(self.shared_recipes[stage.id])):
+                            if self.run_shared_stage(stage, reused):
+                                continue
                     inputs = [self.input_identity(value) for value in stage.inputs(self.stored)]
                     identity = {"engine": VERSION, "method": stage.version,
                                 "settings": stage.settings(self.stored), "inputs": inputs,
@@ -466,10 +518,48 @@ class Runner:
                     self.transition(stage.id, "failed", "FAILED", "Stage failed (%s); check its inputs and implementation." % type(error).__name__)
             return self.finish(reused)
 
+    def run_shared_stage(self, stage, reused):
+        """Called under a stage lock; all published units must be shared references."""
+        recipe = self.shared_recipes[stage.id]
+        key = self.cache.key(recipe)
+        record_path = self.cache.path("artifacts/%s/stage.json" % key)
+        receipt = None
+        try:
+            candidate = read_json(record_path)
+            if candidate["recipe"] == recipe and candidate["version"] == VERSION:
+                if isinstance(candidate["artifacts"], list) and candidate["artifacts"] and all(
+                        isinstance(a, dict) and a.get("storage") == "cache" and self.resolve_artifact(a).is_file()
+                        for a in candidate["artifacts"]):
+                    receipt = candidate
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        context = Context(self, stage, key)
+        if receipt is not None:
+            self.event(stage.id, "running", "CACHE_HIT", "Completed shared stage reused; no computation needed.")
+            self.finalize(stage, context, receipt)
+            self.transition(stage.id, "completed", "SKIP", "Validated shared-cache outputs reused.",
+                            signature=key, completion_id=digest(receipt["artifacts"]), artifacts=receipt["artifacts"], storage="cache")
+            reused.append(stage.id)
+            return True
+        self.event(stage.id, "running", "CACHE_MISS", "No valid shared stage; preparing default data once.")
+        self.transition(stage.id, "running", "START", stage.title, signature=key)
+        stage.handler(context, self.stored)
+        if not context.artifacts or any(a.get("storage") != "cache" for a in context.artifacts):
+            raise StageError("A shared stage attempted to publish run-specific outputs.")
+        receipt = {"version": VERSION, "recipe": recipe, "artifacts": context.artifacts}
+        atomic_json(record_path, receipt)
+        self.finalize(stage, context, receipt)
+        self.transition(stage.id, "completed", "DONE", "Default results saved in the shared cache.",
+                        signature=key, completion_id=digest(context.artifacts), artifacts=context.artifacts, storage="cache")
+        return True
+
     def finish(self, reused, interrupted=False):
         counts = {state: sum(item["state"] == state for item in self.state["stages"].values()) for state in sorted(STATES)}
         code = 130 if interrupted else 1 if counts["failed"] else 3 if counts["blocked"] else 0
         self.state["summary"] = {**counts, "reused": len(reused), "exit_code": code}
+        atomic_json(self.path("artifacts.json"), {"version": 1, "run_id": self.state["run_id"],
+                    "stages": {key: value.get("artifacts", []) for key, value in self.state["stages"].items()
+                               if value["state"] == "completed"}})
         self.save()
         self.event(None, "interrupted" if interrupted else "completed" if code == 0 else "blocked" if code == 3 else "failed",
                    "SUMMARY", "Traversal finished.", counts=self.state["summary"])

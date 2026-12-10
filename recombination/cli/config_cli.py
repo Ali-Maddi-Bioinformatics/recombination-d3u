@@ -110,13 +110,22 @@ def main(argv=None):
     run = commands.add_parser("run", help="Traverse the durable pipeline and resume valid checkpoints.")
     run.add_argument("run_id", help="Existing run ID inside the configured workspace.")
     run.add_argument("--verify-inputs", action="store_true",
-                     help="Rehash local stage inputs instead of using unchanged metadata screening.")
+                     help="Rehash local inputs and shared-cache objects instead of trusting unchanged metadata.")
+    cache = commands.add_parser("cache", help="Inspect the workspace shared cache without modifying artifacts.")
+    cache.add_argument("action", choices=("status",))
     args = parser.parse_args(argv)
     ui.configure(getattr(args, "init_color", None) or args.color)
     try:
         if sum((args.config is not None, args.run is not None, args.command is not None)) > 1:
             raise ConfigError("CLI: select one run or one command")
         workspace = contained_path(str(getattr(args, "init_workspace", None) or args.workspace), PROJECT_ROOT)
+        if args.command == "cache":
+            from recombination.core.shared_cache import SharedCache
+            data = SharedCache(workspace).status()
+            print("Shared cache: %d objects | %.2f MiB | %d artifact bundles" %
+                  (data["objects"], data["object_bytes"] / 1048576, data["bundles"]))
+            print("Automatic cache cleanup: disabled")
+            return 0
 
         def locate(selector):
             value = require_relative(selector)

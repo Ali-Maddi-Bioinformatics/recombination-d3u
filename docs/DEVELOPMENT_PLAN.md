@@ -4,6 +4,33 @@ For current functionality, inputs, outputs, and usage, see [README.md](../README
 For source locations, package imports and executable commands, see
 [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 
+## Shared cache implementation (2026-12-09)
+
+The owner approved per-artifact default eligibility, publishing successful
+default misses into a workspace cache and run-to-cache references by identity.
+Implemented SHA-256 object storage, immutable artifact bundles, completed shared
+stage records, per-artifact process locks/wait reporting, resumable shared HTTP
+partials, integrity screening/full verification, quarantine and read-only cache
+status. Input schema 4 adds versioned cache policy and typed references; local
+schema 3 remains readable. S01-S03 share curated hs1/hg38 defaults. The tiny demo
+has a separate exact-content profile. Private/custom inputs and outputs remain
+inside their run, and private copies cannot write through to shared objects.
+Run state/logs and artifact bindings remain local. See [SHARED_CACHE.md](SHARED_CACHE.md)
+for contracts, keys, retention, integrity limitations and commands.
+
+The foundation exposes explicit stage/unit caching for future analysis adapters;
+M4 onward still require their scientific implementation and cache contracts.
+Unknown stage IDs are not automatically eligible. No legacy-data migration,
+automatic eviction or full human-genome execution is performed in this phase.
+The original full-genome acceptance gate remains pending. Validation uses tiny
+synthetic runs, curated-source HTTP fixtures and real child processes.
+
+Final acceptance: 167 tests executed, 166 passed and one skipped for Windows
+filesystem-link creation privileges. Two separate synthetic runs through the
+real main.py CLI completed S00-S03; the second reused all three shared reference
+stages. Run-specific S00 validation was still performed. No full human-genome
+download or scientific scan was run. Changes are not implicitly committed.
+
 ## Repository organization (2026-12-08)
 
 At the owner's request, source files are grouped under `recombination/` by

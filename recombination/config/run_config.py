@@ -17,9 +17,11 @@ from urllib.parse import urlsplit
 
 from recombination.reference.reference_sources import HUMAN, ASSEMBLIES, canonical_assembly, is_human
 from recombination.core.path_utils import require_relative, to_relative, display_path, filesystem_error, contained_path
+from recombination.core.shared_cache import reference as cache_reference, validate_reference
+from recombination.core.artifact_refs import resolve_location, location_for, display_location
 
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 RUN_ID_PATTERN = re.compile(r"run_\d{8}T\d{9}Z_[0-9a-f]{12}\Z")
 MOTIFS = ["(%s)3" % core for core in
           ("AC", "CA", "AG", "GA", "AT", "TA", "CG", "GC", "CT", "TC", "GT", "TG")]
@@ -114,6 +116,7 @@ def new_template(workspace, config_path=None, now=None):
     path = root / "input.json"
     return {
         "schema_version": SCHEMA_VERSION,
+        "cache": {"mode": "default_only", "profile": "human-defaults-v1"},
         "run": {"id": run_id, "title": "", "created_at": now.isoformat()},
         "paths": {"input_dir": "input", "output_dir": "output"},
         "reference": {"species": HUMAN, "assembly": "hs1",
@@ -174,9 +177,13 @@ def validate_config(config, config_path):
     """
     _object(config, "input", ["schema_version", "run", "paths", "reference",
                               "chromosomes", "motifs", "analysis", "outputs",
-                              "optional_analyses"])
-    if type(config["schema_version"]) is not int or config["schema_version"] != SCHEMA_VERSION:
-        _fail("schema_version", "use a new workspace run (version 3); older layouts require explicit migration")
+                              "optional_analyses"], optional=("cache",))
+    if type(config["schema_version"]) is not int or config["schema_version"] not in (3, SCHEMA_VERSION):
+        _fail("schema_version", "supported input versions are 3 and 4; older layouts require explicit migration")
+    if "cache" in config:
+        _object(config["cache"], "cache", ["mode", "profile"])
+        if config["cache"]["mode"] not in ("default_only", "off") or config["cache"]["profile"] != "human-defaults-v1":
+            _fail("cache", "choose default_only or off with profile human-defaults-v1")
     run = config["run"]
     _object(run, "run", ["id", "title", "created_at"])
     if not RUN_ID_PATTERN.fullmatch(_text(run["id"], "run.id")):
@@ -216,8 +223,12 @@ def validate_config(config, config_path):
     kind = source["kind"]
     if kind not in ("fasta", "chromosome_directory", "url"):
         _fail("reference.source.kind", "choose fasta, chromosome_directory, or url")
-    location = _text(source["location"], "reference.source.location")
-    if kind == "url":
+    location = source["location"]
+    if cache_reference(location):
+        validate_reference(location)
+        if config["schema_version"] < 4 or kind == "url":
+            _fail("reference.source", "shared data requires input version 4 and a local source kind")
+    elif kind == "url":
         validate_url(location, "reference.source.location")
     else:
         local = _local_path(location, "reference.source.location", config_path)
@@ -241,6 +252,11 @@ def validate_config(config, config_path):
                 continue
             asset = asset["location"]
         if asset is not None:
+            if cache_reference(asset):
+                validate_reference(asset)
+                if config["schema_version"] < 4:
+                    _fail("reference." + key, "shared data requires input version 4")
+                continue
             local = _local_path(asset, "reference." + key, config_path)
             if _contains(output_dir, local) and not _is_prepared(reference, key, reference[key], config_path):
                 _fail("reference." + key, "source annotations cannot be inside the run output")
@@ -358,8 +374,16 @@ def prerequisite_issues(config, config_path=None):
     if source["kind"] == "url":
         issues.append("reference.source: download/preparation is pending; no network request is made by validation")
     else:
-        path = Path(source["location"])
-        if not path.exists():
+        try:
+            if cache_reference(source["location"]) and config_path is None:
+                raise ValueError("An input file location is required to resolve shared data.")
+            path = resolve_location(source["location"], Path(config_path).resolve().parent) if cache_reference(source["location"]) else Path(source["location"])
+        except ValueError:
+            path = None
+            issues.append("reference.source: shared data is missing or invalid; rerun to repair")
+        if path is None:
+            pass
+        elif not path.exists():
             issues.append("reference.source.location: missing %s" % display_path(path, Path(config_path).resolve().parent if config_path else None))
         elif source["kind"] == "chromosome_directory" and not path.is_dir():
             issues.append("reference.source.location: expected a directory: %s" % display_path(path, Path(config_path).resolve().parent if config_path else None))
@@ -378,6 +402,12 @@ def prerequisite_issues(config, config_path=None):
             value = value["location"]
         if value is None:
             issues.append("reference.%s: not supplied; preparation is pending (M3)" % key)
+        elif cache_reference(value):
+            try:
+                if config_path is None or not resolve_location(value, Path(config_path).resolve().parent).is_file():
+                    issues.append("reference.%s: shared annotation is unavailable" % key)
+            except ValueError:
+                issues.append("reference.%s: shared annotation requires repair" % key)
         elif not Path(value).is_file():
             issues.append("reference.%s: missing file %s" % (key, display_path(value, Path(config_path).resolve().parent if config_path else None)))
     return issues
@@ -433,7 +463,10 @@ def _validate_evidence(reference, config_path):
             if isinstance(value, dict):
                 location = value.get("location")
                 if location is not None and value.get("kind") != "url":
-                    _local_path(location, "reference.history." + key, config_path)
+                    if cache_reference(location):
+                        validate_reference(location)
+                    else:
+                        _local_path(location, "reference.history." + key, config_path)
             elif isinstance(value, str):
                 _local_path(value, "reference.history." + key, config_path)
 
@@ -466,8 +499,12 @@ def record_prepared_reference(config_path, asset, location, *, kind="local", val
     path = Path(config_path).resolve()
     # Stage implementations may work with absolute internal paths; persist only
     # their relative equivalent. User-facing paths still go through _local_path.
-    location = to_relative(location, path.parent) if Path(location).is_absolute() else require_relative(location)
-    local = _local_path(location, "reference." + asset, path)
+    if cache_reference(location):
+        validate_reference(location)
+        local = resolve_location(location, path.parent)
+    else:
+        location = to_relative(location, path.parent) if Path(location).is_absolute() else require_relative(location)
+        local = _local_path(location, "reference." + asset, path)
     if not (local.is_dir() if kind == "chromosome_directory" else local.is_file()):
         raise ConfigError("reference: prepared artifact does not exist or has the wrong type")
     lock = path.with_name(path.name + ".update.lock")
@@ -484,7 +521,7 @@ def record_prepared_reference(config_path, asset, location, *, kind="local", val
         if validator(local) is not True:
             raise ConfigError("reference: prepared artifact did not pass its stage content validator")
         previous = copy.deepcopy(config["reference"][asset])
-        current = {"kind": kind, "location": to_relative(local, path.parent)}
+        current = {"kind": kind, "location": location}
         if previous == current:
             return config
         config["schema_version"] = SCHEMA_VERSION

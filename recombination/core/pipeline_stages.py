@@ -82,7 +82,11 @@ def reference_stages_for(config, root):
     """Bind filesystem input discovery to the selected run, never project paths."""
     from dataclasses import replace
     from recombination.reference.reference_preparation import local_inputs
+    from recombination.reference.cache_policy import stage_policy
     stages = stages_for(config)
     stages[1] = replace(stages[1], inputs=lambda c: local_inputs(c, root, ("source",)))
     stages[3] = replace(stages[3], inputs=lambda c: local_inputs(c, root, ("chromosome_sizes", "cytobands")))
+    for index in (1, 2, 3):
+        stage_id = stages[index].id
+        stages[index] = replace(stages[index], shared=lambda c, stage_id=stage_id: stage_policy(stage_id, c, root))
     return stages
