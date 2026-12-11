@@ -603,6 +603,26 @@ content-keyed checkpoint; an interrupted chromosome restarts while valid complet
 chromosomes are reused. Unknown scan progress reports match counts/activity,
 not an invented scanned-base percentage. Reading and completed-unit totals are measured.
 
+S04/S05 now use grouped console reporting. A chromosome cache/checkpoint preflight
+is printed before the work bars; candidates still require validation before reuse.
+S04 updates two fixed terminal rows: completed chromosomes and completed selected
+patterns for the current chromosome (12 for the default selection). Reading,
+current-pattern match counts and checkpoint publication update these rows instead
+of printing a new line per operation. S05 similarly shows completed chromosomes
+and registered validated maps (18 per default chromosome). Its integrated-table
+phase has its own aggregate counter. After processing, a separate integrity bar
+checks the published checkpoint groups, including integrated outputs in S05.
+It uses the existing metadata/hash verification policy, not an unconditional
+second full read of every cached CSV.
+
+Each chromosome is still validated and saved immediately; final batch verification
+does not defer publication. Failure or interruption preserves finished units and
+shows actual partial counters. ANSI terminals redraw in place; other consoles
+receive throttled snapshots. Warnings and cache corruption remain visible, while
+the detailed original events remain in `events.jsonl`. Reporting lives outside
+the scientific adapter and is excluded from recipe identity, so these display
+changes preserve existing whole-stage cache keys and partial checkpoints.
+
 The legacy `start()+1`, `end()+1` coordinates, lowercase Core/Sequence values,
 `chr1` -> `chr01` table labels, browser URLs and pandas coordinate sorts are
 intentionally preserved. End_Locus is **not** a conventional inclusive endpoint.
@@ -633,7 +653,7 @@ invalidate extraction. Damaged derived maps are rebuilt from S04 without a FASTA
 rescan. New BH statistics excluding colony tests belong to M6, not this milestone.
 
 ```bash
-python -m unittest tests.test_d3u_pipeline -v
+python -m unittest tests.test_d3u_pipeline tests.test_d3u_progress -v
 ```
 
 M4 acceptance uses only tiny fixtures, including an actual legacy-process oracle;

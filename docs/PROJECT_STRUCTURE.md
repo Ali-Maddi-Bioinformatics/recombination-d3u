@@ -14,6 +14,7 @@ recombination/                  # Importable application package
     setup_form.py
     console_ui.py
     chromosome_progress.py      # Compact two-row chromosome batch rendering
+    d3u_progress.py             # Fixed-row S04/S05 rendering and phase boundaries
   config/                       # Versioned input.json contract and atomic updates
     run_config.py
   core/                         # Execution and shared filesystem helpers
@@ -23,6 +24,7 @@ recombination/                  # Importable application package
     pipeline_stages.py
     progress_lifecycle.py        # Final activity updates, failure and cancellation
     chromosome_progress.py      # Aggregate reporting around durable checkpoints
+    d3u_progress.py             # M4 preflight, progress counters and final verification
     shared_cache.py              # Workspace objects, bundles and writer locks
     artifact_refs.py             # Controlled local/cache reference resolver
   reference/                    # Genome/reference acquisition and preparation

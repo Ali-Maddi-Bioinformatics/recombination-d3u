@@ -22,6 +22,7 @@ def configuration_stage(context, config):
 
 
 def default_stages():
+    from recombination.core.d3u_progress import report_d3u
     from recombination.analysis.d3u_pipeline import (extract, build_maps, finish_maps,
                                                    hide_unrequested_exports, settings as d3u_settings)
     from recombination.reference.reference_preparation import (acquire, acquisition_settings, genome_settings, finish_acquisition,
@@ -44,10 +45,11 @@ def default_stages():
         Stage("S03", "Prepare and verify reference annotations", ("S02",), enabled=any_analysis,
               version="m3-1", settings=acquisition_settings, handler=prepare_annotations, finalize=finish_annotations),
         Stage("S04", "Extract D3U occurrences", ("S02",), enabled=d3u,
-              version="m4-legacy-1", settings=d3u_settings, handler=extract, content_units=True),
+              version="m4-legacy-1", settings=d3u_settings, handler=extract, content_units=True,
+              reporting=report_d3u),
         Stage("S05", "Build D3U maps and summaries", ("S04",), enabled=d3u,
               version="m4-legacy-1", settings=d3u_settings, handler=build_maps, finalize=finish_maps,
-              content_units=True),
+              content_units=True, reporting=report_d3u),
         Stage("S06", "Build genomic bins", ("S05",), enabled=lambda c: stats(c) or plots(c),
               settings=lambda c: {"bin_size_bp": c["analysis"]["bin_size_bp"]},
               unavailable="D3U extraction/maps are complete; binning and statistics integration is scheduled for M6."),

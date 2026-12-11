@@ -4,6 +4,33 @@ For current functionality, inputs, outputs, and usage, see [README.md](../README
 For source locations, package imports and executable commands, see
 [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 
+## M4 grouped progress refinement (2026-12-10)
+
+Owner requested the S02-style low-noise display for S04/S05: cache preflight
+first, two work bars, then a separate aggregate integrity phase. Implemented an
+execution reporting observer outside `analysis/d3u_pipeline.py`; scientific
+handlers, settings, versions, recipes and the temporary local hs1 source remain
+unchanged. No existing completed/partial cache is intentionally invalidated.
+The main S04 counter measures completed chromosomes; the secondary counter
+measures completed requested motifs, never an inferred regex-scan percentage.
+S05's secondary counter measures validated/registered maps; integrated tables
+have their own aggregate phase. Final integrity checks checkpoint groups under
+the existing hash/metadata policy, validating each shared bundle once per group.
+Per-chromosome validation and publication remain immediate so interruption does
+not lose previously completed work. Detailed events are retained; only console
+rendering is consolidated. No real-genome scan or commit is authorized here.
+
+Validation: 13 dedicated small-data tests cover preflight ordering, per-pattern/
+registered-map counters, final verification after durable publication, unchanged
+preexisting shared-stage signatures, old partial private/shared checkpoints,
+S04/S05 interruption/resume, failed private/shared final verification with retry,
+throttled plain output, ANSI two-row replacement, 80-column status visibility
+and non-hidden cache warnings. All passed across focused runs. Existing M4,
+runner, console and S02 reporting regression (51 tests), progress lifecycle and
+package layout (15 tests), and the real CLI fixture (one test) also passed.
+Final shared missing-map/occurrence repair was exercised again successfully.
+No real reference or owner run/cache was accessed. Changes remain uncommitted.
+
 ## M4 approved contract and implementation (2026-12-10)
 
 The owner approved implementation of S04/S05 after reviewing each decision.

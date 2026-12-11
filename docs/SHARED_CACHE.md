@@ -24,6 +24,13 @@ from the shared store. Turning export off retains internal validated tables.
 Private M4 stage receipts can reference content-keyed checkpoint generations
 within their own stage directory. Cross-stage and input-directory references
 remain rejected; other stages retain their narrower signature-directory boundary.
+M4 console reporting is an execution observer, not part of scientific recipe
+identity. Existing completed and partial caches remain reusable after display
+changes. Cache preflight checks candidate metadata before the work bars; actual
+reuse still validates content. Each chromosome is published immediately, then
+a final aggregate pass verifies registered checkpoint groups under the same
+metadata/hash policy. Shared bundle validation is performed once per group;
+duplicate full CSV hashing is not introduced for display purposes.
 Default reference chromosome units can also be
 reused when a run requests a custom chromosome subset; the subset's aggregate
 and prepared directory remain private. A private copy is used for files exposed

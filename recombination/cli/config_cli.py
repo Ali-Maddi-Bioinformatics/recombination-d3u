@@ -166,12 +166,16 @@ def main(argv=None):
             section("PIPELINE — CHECK AND RESUME")
             progress_width = [0]
             from recombination.cli.chromosome_progress import ChromosomeConsole
+            from recombination.cli.d3u_progress import D3UConsole
             chromosome_console = ChromosomeConsole()
+            d3u_console = D3UConsole()
 
             def show(event):
-                if event.get("chromosome_batch") and progress_width[0]:
+                if (event.get("chromosome_batch") or event.get("d3u_batch")) and progress_width[0]:
                     print()
                     progress_width[0] = 0
+                if d3u_console.show(event):
+                    return
                 if chromosome_console.show(event):
                     return
                 if event["action"] == "PROGRESS":

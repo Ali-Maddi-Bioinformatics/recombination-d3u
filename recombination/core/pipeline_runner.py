@@ -6,7 +6,7 @@ import os
 import re
 import tempfile
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -113,6 +113,7 @@ class Stage:
     finalize: object = None
     shared: object = None
     content_units: bool = False
+    reporting: object = None
 
 
 def ordered(stages):
@@ -158,8 +159,11 @@ class Context:
         self.runner.progress(self.stage.id, reason, completed, total, unit, force)
 
     def unit(self, name, producer, validator, *, shared=None):
-        with self.runner.progress_lifecycle.scope():
-            return self._unit(name, producer, validator, shared=shared)
+        reporter = getattr(self.runner, "d3u_progress", None)
+        reporting = reporter.unit(self, name) if reporter is not None and reporter.stage == self.stage.id else nullcontext()
+        with reporting:
+            with self.runner.progress_lifecycle.scope():
+                return self._unit(name, producer, validator, shared=shared)
 
     def _unit(self, name, producer, validator, *, shared=None):
         if not re.fullmatch(r"[A-Za-z0-9_-]+", name) or name in self.units:
@@ -280,6 +284,9 @@ class Runner:
         batch = getattr(self, "chromosome_progress", None)
         if batch is not None and batch.context.stage.id == stage:
             extra["chromosome_batch"] = batch.observe(action, reason, extra)
+        work = getattr(self, "d3u_progress", None)
+        if work is not None and work.stage == stage:
+            extra["d3u_batch"] = work.observe(action, reason, extra)
         event = {"time": now(), "run_id": self.state["run_id"], "stage_id": stage,
                  "state": state, "action": action, "reason": reason, **extra}
         path = self.path("logs/events.jsonl")
@@ -304,11 +311,16 @@ class Runner:
             ref = self.cache.for_path(path)
             registered = next(item for item in self.cache.lookup(ref["artifact_id"])["files"]
                               if item["name"] == ref["member"])
-            return {**ref, "size": registered["size"], "sha256": registered["sha256"]}
-        relative = to_relative(path, self.root)
-        # All generated artifacts belong to this runner's output namespace.
-        contained_path(to_relative(path, self.path("pipeline")), self.path("pipeline"))
-        return {"path": relative, "size": path.stat().st_size, "sha256": self.checksum(path)}
+            result = {**ref, "size": registered["size"], "sha256": registered["sha256"]}
+        else:
+            relative = to_relative(path, self.root)
+            # All generated artifacts belong to this runner's output namespace.
+            contained_path(to_relative(path, self.path("pipeline")), self.path("pipeline"))
+            result = {"path": relative, "size": path.stat().st_size, "sha256": self.checksum(path)}
+        reporter = getattr(self, "d3u_progress", None)
+        if reporter is not None:
+            reporter.registered(path)
+        return result
 
     def resolve_artifact(self, item):
         from recombination.core.shared_cache import reference
@@ -508,8 +520,7 @@ class Runner:
                         raise Blocked(stage.unavailable)
                     self.transition(stage.id, "running", "START", stage.title, signature=signature)
                     context = Context(self, stage, signature)
-                    with self.progress_lifecycle.scope():
-                        stage.handler(context, self.stored)
+                    self.execute_handler(stage, context)
                     if not context.artifacts:
                         raise StageError("Stage did not publish validated checkpoint outputs.")
                     receipt = {"version": VERSION, "signature": signature, "artifacts": context.artifacts,
@@ -531,6 +542,12 @@ class Runner:
                     # Third-party exceptions often include absolute paths or secrets.
                     self.transition(stage.id, "failed", "FAILED", "Stage failed (%s); check its inputs and implementation." % type(error).__name__)
             return self.finish(reused)
+
+    def execute_handler(self, stage, context):
+        # Reporting is deliberately excluded from scientific recipe identity.
+        with self.progress_lifecycle.scope():
+            with stage.reporting(context, self.stored) if stage.reporting else nullcontext():
+                stage.handler(context, self.stored)
 
     def run_shared_stage(self, stage, reused):
         """Called under a stage lock; all published units must be shared references."""
@@ -557,8 +574,7 @@ class Runner:
             return True
         self.event(stage.id, "running", "CACHE_MISS", "No valid shared stage; preparing default data once.")
         self.transition(stage.id, "running", "START", stage.title, signature=key)
-        with self.progress_lifecycle.scope():
-            stage.handler(context, self.stored)
+        self.execute_handler(stage, context)
         if not context.artifacts or any(a.get("storage") != "cache" for a in context.artifacts):
             raise StageError("A shared stage attempted to publish run-specific outputs.")
         receipt = {"version": VERSION, "recipe": recipe, "artifacts": context.artifacts}
