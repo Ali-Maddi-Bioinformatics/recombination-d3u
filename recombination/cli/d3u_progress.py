@@ -33,12 +33,14 @@ class D3UConsole:
                 rows.append("Stopped at %s: %d / %d files verified" %
                             (batch["current"], batch["file_done"], batch["file_total"]))
         elif phase == "integrated":
-            rows = [self.bar("Built integrated D3U maps", batch["done"], batch["total"], "tables", status),
+            rows = [self.bar("Built integrated D3U bins" if stage == "S06" else "Built integrated D3U maps", batch["done"], batch["total"], "tables", status),
                     "Current signal: " + (batch["current"] or "Preparing") + " | " + batch["detail"]]
         else:
             label = "Extracted D3U chromosomes" if stage == "S04" else "Built chromosome D3U maps"
             sub_label, unit = (("Completed D3U patterns", "patterns") if stage == "S04"
                                else ("Registered D3U maps", "maps"))
+            if stage == "S06":
+                label, sub_label, unit = "Binned D3U chromosomes", "Counted D3U pairs", "pairs"
             rows = [self.bar(label, batch["done"], batch["total"], "chromosomes", status),
                     self.bar(sub_label + " — " + (batch["current"] or "Preparing"),
                              batch["sub_done"], batch["sub_total"], unit, status)]

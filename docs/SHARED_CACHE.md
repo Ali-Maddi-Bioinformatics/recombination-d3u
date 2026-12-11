@@ -15,12 +15,18 @@ can be shared independently; normalized S03 results additionally require the
 standard annotation choices and chromosome selection. A verified synthetic demo
 profile is isolated from human data and uses exact, embedded fixture content.
 
-S01-S05 support whole-stage cache hits. S04/S05 require all twelve motifs in
+S01-S06 support whole-stage cache hits. S04/S05 require all twelve motifs in
 default order and the default chromosome selection. D3U unit keys include
 content hashes, the ordered motif list and the legacy extraction contract/code.
 Custom D3U configurations use content-keyed private checkpoints. CSVs are
 referenced by the run's `output/d3u_tables.json` export index, avoiding full copies
 from the shared store. Turning export off retains internal validated tables.
+S06 adds `output/d3u_bins.json` with the same reference convention. Standard
+profiles, default motifs/chromosomes, standard length sources and 1-Mb bins are
+eligible. Custom bin widths use private chromosome checkpoints. Unit identities
+include selected paired-map content, chromosome length, bin width and the legacy
+statistics contract. They exclude worker limits, plotting and S07 settings.
+S06 does not change S01-S05 method fingerprints or their cache eligibility.
 Private M4 stage receipts can reference content-keyed checkpoint generations
 within their own stage directory. Cross-stage and input-directory references
 remain rejected; other stages retain their narrower signature-directory boundary.

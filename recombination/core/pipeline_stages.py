@@ -22,6 +22,8 @@ def configuration_stage(context, config):
 
 
 def default_stages():
+    from recombination.analysis.d3u_bins import build_bins, finish_bins, settings as bin_settings
+    from recombination.core.bin_progress import report_bins
     from recombination.core.d3u_progress import report_d3u
     from recombination.core.d3u_execution import execute_d3u
     from recombination.analysis.d3u_pipeline import (extract, build_maps, finish_maps,
@@ -51,11 +53,11 @@ def default_stages():
         Stage("S05", "Build D3U maps and summaries", ("S04",), enabled=d3u,
               version="m4-legacy-1", settings=d3u_settings, handler=build_maps, finalize=finish_maps,
               content_units=True, reporting=report_d3u, executor=execute_d3u),
-        Stage("S06", "Build genomic bins", ("S05",), enabled=lambda c: stats(c) or plots(c),
-              settings=lambda c: {"bin_size_bp": c["analysis"]["bin_size_bp"]},
-              unavailable="D3U extraction/maps are complete; binning and statistics integration is scheduled for M6."),
+        Stage("S06", "Build genomic bins", ("S05", "S03"), enabled=lambda c: stats(c) or plots(c),
+              version="m6-bins-legacy-1", settings=bin_settings, handler=build_bins, finalize=finish_bins,
+              content_units=True, reporting=report_bins),
         Stage("S07", "Compute D3U statistics and regional annotations", ("S06", "S03"), enabled=stats,
-              settings=lambda c: c["analysis"]),
+              settings=lambda c: c["analysis"], unavailable="S06 binning is complete; S07 statistics integration is pending."),
         Stage("S08", "Render D3U Circos figures", ("S06", "S03"), enabled=plots,
               settings=lambda c: {"formats": c["outputs"]["formats"], "dpi": c["outputs"]["dpi"]}),
         Stage("S09", "Scan CENP-B candidates", ("S03",), enabled=cenp),
@@ -91,6 +93,13 @@ def reference_stages_for(config, root):
     from recombination.reference.reference_preparation import local_inputs
     from recombination.reference.cache_policy import stage_policy
     stages = stages_for(config)
+    from recombination.analysis.d3u_bins import shared_policy, hide_disabled_bins
+    from recombination.analysis.d3u_pipeline import hide_unrequested_exports
+    def finish_configuration(context, config, receipt):
+        hide_unrequested_exports(context, config, receipt)
+        hide_disabled_bins(context, config, receipt)
+    stages[0] = replace(stages[0], finalize=finish_configuration)
+    stages[6] = replace(stages[6], shared=lambda c: shared_policy(c, root))
     stages[1] = replace(stages[1], inputs=lambda c: local_inputs(c, root, ("source",)))
     stages[3] = replace(stages[3], inputs=lambda c: local_inputs(c, root, ("chromosome_sizes", "cytobands")))
     for index in (1, 2, 3, 4, 5):

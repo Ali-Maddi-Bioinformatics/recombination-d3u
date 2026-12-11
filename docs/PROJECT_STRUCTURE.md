@@ -38,6 +38,7 @@ recombination/                  # Importable application package
     cache_policy.py              # Versioned eligibility and source identities
   analysis/                     # D3U adapters and standalone CENP-B analysis
     d3u_pipeline.py              # S04/S05 legacy-compatible D3U adapters
+    d3u_bins.py                  # S06 legacy-statistics binning and checkpoint index
     d3u_workers.py               # Isolated chromosome jobs, no nested workers
     cenp_b_analysis.py
     cenp_b_plots.py

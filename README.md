@@ -440,8 +440,9 @@ The IDE entry point is still `main.py`; set its arguments to `run <run-id>`
 to test the runner. No arguments continue to open the setup menu.
 
 S00 validates the entire saved configuration and publishes a small validation
-receipt. M3 implements S01-S03 reference preparation. M4 implements sequential
-D3U extraction and maps in S04-S05 (see below). Later scientific stages remain
+receipt. M3 implements S01-S03 reference preparation. M4 implements chromosome
+D3U extraction and maps in S04-S05 (see below). S06 builds legacy-compatible
+D3U bin counts. Later scientific stages remain
 explicitly `blocked`, and unrequested branches are `disabled`. Reference stages
 themselves do not execute scientific searches; the run command now proceeds to
 the requested D3U stages. CENP-B, statistics and plotting are not yet integrated.
@@ -494,8 +495,8 @@ different output path is selected. Avoid editing inputs during execution.
 Runner exit statuses: `0` all requested stages completed/reused, `1` stage
 failure, `2` invalid configuration or execution precondition (including a busy
 run), `3` pending prerequisites or unimplemented handlers, `130` interruption.
-With M4 integrated, the default run completes S00-S05 and returns `3` at the M6
-binning boundary. Its next invocation can reuse all six stages. CENP-B and final
+With S06 integrated, the default run completes S00-S06 and returns `3` at the
+pending S07 statistics boundary. Its next invocation can reuse all seven stages. CENP-B and final
 export integration also remain pending; exit `3` does not itself mean failure.
 Existing setup/validation flags keep
 their earlier behavior; `--run` does not launch the stage runner.
@@ -662,6 +663,52 @@ python -m unittest tests.test_d3u_pipeline tests.test_d3u_progress tests.test_pa
 M4 acceptance uses only tiny fixtures, including an actual legacy-process oracle;
 no full-genome D3U acceptance run is implied. Multiprocessing leaves the existing
 hs1 network/local transfer toggle unchanged; it uses the owner's current source choice.
+
+### D3U genomic bins (S06)
+
+S06 consumes validated S05 paired chromosome maps and S03 prepared chromosome
+lengths; it never rescans genome FASTA. It retains the old statistics formulas:
+one-based inclusive bin bounds, zero-based bin indices, all bins including zero
+counts, and a final bin truncated to the chromosome length. A D3U is assigned
+once using `(Start_Locus + End_Locus) // 2`, followed by
+`(midpoint - 1) // bin_size`. Stored M4 coordinates remain unchanged. Density is
+`D3U_Count * 1000000 / Bin_Length`. chrM remains extracted in S04/S05 but is
+excluded from S06, preserving the old statistics default. A chrM-only run writes
+empty, header-bearing bin tables. Selected orientation pairs use only the motifs
+actually extracted; missing partners are not scanned or added.
+
+The ten bin columns are `D3U_Pair`, `Chromosome_Name`, `Chromosome_Size`,
+`Bin_Index`, `Bin_Start`, `Bin_End`, `Bin_Length`, `Bin_Center`, `D3U_Count`, and
+`D3U_Density_Per_Mb`. Colony calculations/columns in the adapter remain commented;
+the complete original implementation stays in `recombination/legacy/`.
+
+`output/d3u_bins.json` indexes chromosome tables, per-pair integrated tables and
+the combined table through run-relative or typed shared-cache references.
+Familiar `Complete_1Mb_Bin_Counts_*.csv` and
+`All_Pairs_Complete_1Mb_Bin_Counts.csv` basenames are retained even for custom
+bin sizes: the index's `bin_size_bp` and row bounds specify the actual width.
+Integrated rows use pair-major, chromosome-sorted order, matching the old
+statistics workflow. This index is available when statistics or Circos is
+requested, independently of the D3U occurrence-export switch.
+
+S06 runs sequentially with one validated checkpoint per chromosome, followed by
+integrated-table checkpoints and grouped integrity verification. The console
+shows overall chromosome completion above the current chromosome's pair count.
+Completed checkpoints survive interruption; incomplete chromosomes restart.
+Eligible standard profiles with default motifs/chromosomes, standard lengths
+and 1-Mb bins share results; other configurations retain private checkpoints.
+Changing only worker counts, significance/background settings, or figure settings
+does not invalidate bins. Changing bin width rebuilds bins without rescanning
+FASTA. Missing integrated tables are reconstructed from chromosome checkpoints.
+
+No statistical tests or BH correction run in S06. S07 remains pending. Circos
+still has its legacy boundary/final-bin discrepancies; aligning it with S06 is
+reserved for S08. Full archived hs1 equivalence is deferred until the owner's
+relocated results become available. S06 validation currently uses tiny fixtures.
+
+```bash
+python -m unittest tests.test_d3u_bins -v
+```
 
 ### Configurable chromosome workers (S04/S05)
 

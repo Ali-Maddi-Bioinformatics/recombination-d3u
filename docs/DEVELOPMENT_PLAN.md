@@ -4,6 +4,39 @@ For current functionality, inputs, outputs, and usage, see [README.md](../README
 For source locations, package imports and executable commands, see
 [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 
+## S06 implementation status (2026-12-11; owner approved for commit)
+
+Implemented a separate `recombination/analysis/d3u_bins.py` adapter and S06
+reporting observer. S06 depends on S05 and S03, consumes validated pair maps and
+prepared lengths, excludes chrM, and publishes chromosome, integrated-pair and
+combined bin tables indexed by `output/d3u_bins.json`. The adapter retains the
+legacy bin/count/density formulas and uses the original complete-bin helper;
+colony-only operations and columns remain commented. Checkpoint CSV reads use
+round-trip floating-point parsing to retain exact density values during table
+integration. Legacy source files and Circos have not been edited.
+
+S06 is sequential and content-checkpointed by chromosome, with separate
+integrated checkpoints. Default reference/motif/chromosome/length profiles and
+1-Mb bins are eligible for shared reuse; custom bin sizes remain private.
+S06 eligibility lives outside the existing cache-policy module so S01-S05
+scientific adapter/policy fingerprints remain unchanged. Figure/statistical and
+worker-only settings do not enter bin identity. Changed bin widths rebuild S06
+without DNA extraction; missing integrated outputs use chromosome checkpoints.
+The grouped console uses overall chromosome progress, per-chromosome pair
+progress, integrated-table progress and final integrity verification. Success,
+failure and interruption finalize the display with actual completion counters.
+
+The default pipeline now completes S00-S06 and stops at pending S07 with exit 3.
+S07 tests/BH, S08 Circos changes and real-genome processing are not part of this
+implementation. Validation uses tiny local references and existing loopback HTTP
+fixtures only. Dedicated checks cover exact legacy count/density parity and
+ordered integrated CSV bytes, zero/boundary/short-final bins, empty/chrM-only
+input, cache/private parity, interruption/resume, corruption/missing-table repair,
+settings invalidation, disabled exports, failure counters and exact floating-point
+checkpoint transport. Existing M4 regression tests passed. Final full hs1
+comparison remains deferred. The owner approved the S06 code, tests and
+documentation for commit after reviewing the implementation report.
+
 ## Approved S06 contract (2026-12-11; implementation authorized, commit gated)
 
 Preserve legacy D3U calculations with minimal changes. Corrections are permitted
@@ -83,8 +116,9 @@ S00-S05 boundary, not the unimplemented S06-S11 deliverables. Manual interruptio
 recovery and numerical equivalence with archived hs1 results are not established
 by this scenario; synthetic recovery/legacy-oracle evidence remains separate.
 
-M5 preservation/branch policy is agreed. S06 details are under discussion;
-no S06 implementation, branch operation or commit is authorized by this entry.
+M5 preservation/branch policy is agreed. The subsequent S06 agreement above
+authorizes implementation but retains a separate owner gate before its commit.
+No branch operation is authorized.
 
 ## Worker settings in initial setup (2026-12-11)
 
@@ -577,7 +611,8 @@ counts, and worker limits. A skipped stage should explain why it was skipped.
 M1/M2 are accepted. M3 is implemented; small-data checks pass and full-data
 acceptance remains pending as recorded above;
 M4 is implemented with focused small-data checks under the contract above;
-M5 preservation and same-branch policy are agreed; S06 onward remain pending. The later owner decision requires colony code to be
+M5 preservation and same-branch policy are agreed; S06 is implemented and
+owner-approved, and S07 onward remain pending. The later owner decision requires colony code to be
 commented and preserved, superseding removal wording in the original draft.
 Each milestone is reviewed and approved separately; commits and branch
 operations are not implied by implementation approval.
@@ -662,7 +697,7 @@ the interactive save; standalone validation still reports its final notes.
 | M3 (implemented; owner normal-path acceptance reported) | Reference acquisition and FASTA preparation (S01-S03), Python replacement, manual-input handling | Owner reports full hs1 network acquisition from a clean workspace and same-run/cross-run reuse; synthetic recovery evidence remains separate |
 | M4 (implemented; owner normal-path acceptance reported; final scientific comparison deferred) | Integrate legacy-compatible D3U S04-S05; preserve coordinates/counts and comment migrated colony code | Small-data legacy-oracle/recovery checks plus owner-reported full hs1 S00-S05 and cache reuse; old hs1 results are relocated and currently unavailable |
 | M5 (preservation policy agreed) | Preserve source/data evidence on the current branch; no branch split; comment colony dependencies during downstream integration | Source/data inventory reviewed; old hs1 baseline relocated by owner; final scientific comparison deferred |
-| M6 | Shared binning and D3U statistics (S06-S07); agree BH family, local background, chromosome policy, and annotation definitions | Synthetic boundary, zero-bin, short-final-bin, peak, and FDR checks match approved rules |
+| M6 (S06 implemented and owner-approved; S07 pending) | Shared binning and D3U statistics (S06-S07); preserve approved legacy rules and exclude colony tests | Small S06 boundary/zero-bin/short-final-bin/legacy/cache/recovery checks; peak/FDR integration remains S07 |
 | M7 | D3U visualization (S08) and separate plot invalidation | Counts agree with shared bins; visual review; plot-only changes reuse extraction and statistics |
 | M8 | Decide CENP-B scope and integrate its optional scan/plot stages (S09-S10) | Disabled branch is explicit; saved-CSV redraw and independent invalidation verified |
 | M9 | Legacy result compatibility, publication exports, provenance, and user-run acceptance (S11) | Manuscript exports contain no colony results; accepted legacy data remain intact; full-data execution requires separate authorization |

@@ -103,7 +103,8 @@ class PreparationTests(unittest.TestCase):
             self.assertEqual(state["stages"][stage]["state"], "completed", state["stages"][stage])
         self.assertEqual(state["stages"]["S04"]["state"], "completed")
         self.assertEqual(state["stages"]["S05"]["state"], "completed")
-        self.assertIn("M6", state["stages"]["S06"]["reason"])
+        self.assertEqual(state["stages"]["S06"]["state"], "completed")
+        self.assertIn("S07", state["stages"]["S07"]["reason"])
 
     def test_local_fasta_prepares_lengths_bands_and_stable_configuration(self):
         code, state = self.run_pipeline()
@@ -122,7 +123,7 @@ class PreparationTests(unittest.TestCase):
         _, state = self.run_pipeline()
         self.assert_prepared(state)
         self.assertEqual(self.path.read_bytes(), before)
-        self.assertEqual(state["summary"]["reused"], 6)
+        self.assertEqual(state["summary"]["reused"], 7)
         for path in (self.root / "output").rglob("*.json"):
             self.assertNotIn(str(self.workspace), path.read_text(encoding="utf-8"))
 
@@ -338,13 +339,14 @@ class PreparationTests(unittest.TestCase):
         self.assertEqual(sum(map(len, bases)), BLOCK * 2 + 3)
         self.assertLessEqual(max(map(len, bases)), BLOCK)
 
-    def test_cli_dynamic_progress_and_m4_boundary(self):
+    def test_cli_dynamic_progress_and_s06_boundary(self):
         with patch.object(config_cli, "PROJECT_ROOT", self.workspace), redirect_stdout(io.StringIO()) as console:
             code = config_cli.main(["--workspace", ".", "run", self.config["run"]["id"]])
         self.assertEqual(code, 3)
         self.assertIn("Prepared selected chromosomes", console.getvalue())
         self.assertIn("3 / 3 chromosomes", console.getvalue())
-        self.assertIn("M6", console.getvalue())
+        self.assertIn("Binned D3U chromosomes", console.getvalue())
+        self.assertIn("S07 statistics integration is pending", console.getvalue())
         self.assertNotIn(str(self.workspace), console.getvalue())
 
     def test_demo_can_be_created_and_run_without_network(self):
