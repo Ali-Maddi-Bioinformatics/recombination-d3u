@@ -177,7 +177,7 @@ class ConfigurationTests(unittest.TestCase):
 
     def test_wizard_persists_same_contract_and_reloads(self):
         # Fill required fields and accept all other defaults, including missing annotations.
-        answers = iter(["", "", "", "2", "references/tiny.fa"] + [""] * 17)
+        answers = iter(["", "", "", "", "", "2", "references/tiny.fa"] + [""] * 17)
         with redirect_stdout(io.StringIO()), patch.object(config_cli, "report", return_value=3) as report, \
                 patch.object(config_cli, "new_template", return_value=(self.config, self.path)):
             status = config_cli.setup(self.workspace, interactive=True, input_fn=lambda prompt: next(answers))
@@ -197,7 +197,7 @@ class ConfigurationTests(unittest.TestCase):
         legacy.assert_not_called()
 
     def test_guided_cancellation_writes_nothing(self):
-        answers = iter([""] * 20 + ["2"])
+        answers = iter([""] * 22 + ["2"])
         with redirect_stdout(io.StringIO()), patch.object(config_cli, "new_template", return_value=(self.config, self.path)):
             self.assertEqual(config_cli.setup(self.workspace, interactive=True,
                                               input_fn=lambda prompt: next(answers)), 0)

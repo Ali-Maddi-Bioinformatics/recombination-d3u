@@ -1,7 +1,5 @@
 """Parallel scheduling outside scientific fingerprints and output ordering."""
 
-import os
-
 from recombination.analysis import d3u_pipeline as d3u
 from recombination.analysis.d3u_workers import run_chromosome
 from recombination.config.run_config import execution_settings, validate_motifs
@@ -10,13 +8,7 @@ from recombination.core.pipeline_runner import StageError, digest
 from recombination.core.path_utils import contained_path
 from recombination.core.worker_pool import run_jobs
 from recombination.reference.reference_preparation import parent_manifest
-
-
-def cpu_capacity():
-    try:
-        return max(1, len(os.sched_getaffinity(0)))
-    except (AttributeError, OSError):
-        return max(1, os.cpu_count() or 1)
+from recombination.core.cpu_resources import cpu_capacity
 
 
 def worker_plan(context, config, total):

@@ -75,9 +75,9 @@ class ParallelTests(unittest.TestCase):
 
     def test_defaults_validation_and_run_overrides(self):
         config, path = rc.new_template(self.workspace)
-        self.assertEqual(rc.execution_settings(config), {"max_workers": 2, "stage_workers": {}})
+        self.assertEqual(rc.execution_settings(config), {"max_workers": rc.default_workers(), "stage_workers": {}})
         config.pop("execution")
-        self.assertEqual(rc.execution_settings(config)["max_workers"], 2)
+        self.assertEqual(rc.execution_settings(config)["max_workers"], rc.default_workers())
         self.assertEqual(rc.execution_settings(config, {"max_workers": 4, "S05": 1})["stage_workers"], {"S05": 1})
         for bad in (0, -1, True, 2.5):
             config["execution"] = {"max_workers": bad}
@@ -113,7 +113,7 @@ class ParallelTests(unittest.TestCase):
         runner, events = self.run_pipeline(path, stages={"S05": 1})
         plans = {event["stage_id"]: event for event in events if event["action"] == "WORKER_PLAN"}
         self.assertEqual(plans["S05"]["active_workers"], 1)
-        self.assertEqual(rc.load_config(path)["execution"]["max_workers"], 2)
+        self.assertEqual(rc.load_config(path)["execution"]["max_workers"], rc.default_workers())
         self.assertEqual(rc.load_config(path)["execution"]["stage_workers"], {})
         self.assertEqual(runner.state["stages"]["S05"]["state"], "completed")
 
@@ -176,7 +176,7 @@ class ParallelTests(unittest.TestCase):
         self.assertIn("Worker 2", result.stdout)
         self.assertNotIn("Traceback", result.stderr)
         self.assertNotIn(str(self.workspace), result.stdout)
-        self.assertEqual(rc.load_config(path)["execution"], {"max_workers": 2, "stage_workers": {}})
+        self.assertEqual(rc.load_config(path)["execution"], {"max_workers": rc.default_workers(), "stage_workers": {}})
 
     def test_parallel_shared_publication_is_reused_by_a_sequential_run(self):
         _, first = create_demo(self.workspace)

@@ -5,7 +5,8 @@ import sys
 from pathlib import Path
 
 from recombination.config.run_config import (ConfigError, load_config, new_template, prerequisite_issues,
-                        reserve_output, save_new_config, validate_config, RUN_ID_PATTERN, validation_notes)
+                        reserve_output, save_new_config, validate_config, RUN_ID_PATTERN, validation_notes,
+                        execution_settings)
 from recombination.cli.setup_form import choice, guided_config, section
 from recombination.core.path_utils import require_relative, filesystem_error, contained_path
 from recombination.cli import console_ui as ui
@@ -45,10 +46,12 @@ def report(path, prepare_output=False, show_notes=True):
     return 3 if issues else 0
 
 
-def setup(workspace, path=None, interactive=False, input_fn=input):
+def setup(workspace, path=None, interactive=False, input_fn=input, execution_defaults=None):
     if path is not None:
         raise ConfigError("input: new runs choose their own input location; select a run ID to resume")
     config, destination = new_template(workspace, path)
+    if execution_defaults:
+        config["execution"] = execution_settings(config, execution_defaults)
     pending_imports = []
     if interactive:
         config = guided_config(config, destination, input_fn, pending_imports=pending_imports)
@@ -103,6 +106,9 @@ def main(argv=None):
     modes = init.add_mutually_exclusive_group()
     modes.add_argument("--interactive", action="store_true")
     modes.add_argument("--demo", action="store_true", help="Create a tiny synthetic local reference; no downloads.")
+    init.add_argument("--workers", type=int, help="Save the initial global worker ceiling (default: available logical CPUs minus one, minimum 1).")
+    init.add_argument("--s04-workers", type=int, help="Save an initial S04 worker limit.")
+    init.add_argument("--s05-workers", type=int, help="Save an initial S05 worker limit.")
     init.add_argument("--color", choices=("auto", "always", "never"), default=None, dest="init_color",
                       help="Console colors: auto, always, or never.")
     validate = commands.add_parser("validate", help="Validate without prompting or writing files.")
@@ -146,9 +152,10 @@ def main(argv=None):
                 raise ConfigError("input: a run or configuration link cannot redirect to another location")
             return path
         if args.command == "init":
+            initial_workers = {"max_workers": args.workers, "S04": args.s04_workers, "S05": args.s05_workers}
             if args.demo:
                 from recombination.reference.reference_demo import create_demo
-                config, path = create_demo(workspace)
+                config, path = create_demo(workspace, execution_defaults=initial_workers)
                 print("Tiny synthetic M3 reference created. These are test sequences, not biological reference data.")
                 print("Run ID: " + config["run"]["id"])
                 command = "python main.py "
@@ -158,7 +165,7 @@ def main(argv=None):
                 return 0
             if args.interactive and not sys.stdin.isatty():
                 raise ConfigError("setup: guided mode requires a terminal; use a template or input file")
-            return setup(workspace, interactive=args.interactive)
+            return setup(workspace, interactive=args.interactive, execution_defaults=initial_workers)
         if args.command == "validate":
             return report(locate(args.run_id))
         if args.command == "run":

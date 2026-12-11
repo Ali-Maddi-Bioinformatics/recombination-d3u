@@ -3,12 +3,14 @@
 import gzip
 
 from recombination.core.path_utils import contained_path
-from recombination.config.run_config import new_template, save_new_config, reserve_output
+from recombination.config.run_config import new_template, save_new_config, reserve_output, execution_settings
 from recombination.reference.cache_policy import DEMO_FASTA, DEMO_BANDS
 
 
-def create_demo(workspace):
+def create_demo(workspace, execution_defaults=None):
     config, path = new_template(workspace)
+    if execution_defaults:
+        config["execution"] = execution_settings(config, execution_defaults)
     config["run"]["title"] = "M3 synthetic reference demo - not biological data"
     config["chromosomes"] = ["chr1", "chr2", "chrM"]
     config["reference"].update({

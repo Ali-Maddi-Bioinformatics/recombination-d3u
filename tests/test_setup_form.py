@@ -34,17 +34,18 @@ class FormTests(unittest.TestCase):
 
     def test_all_defaults_form_has_approved_text_and_saves_human_defaults(self):
         with redirect_stdout(io.StringIO()) as console:
-            result = form.guided_config(self.config, self.path, self.answers([""] * 21))
+            result = form.guided_config(self.config, self.path, self.answers([""] * 23))
         self.assertIsNotNone(result)
         self.assertEqual(result["reference"]["source"]["kind"], "url")
         self.assertEqual(result["reference"]["source"]["location"], sources.ASSEMBLIES["hs1"]["genome"])
         self.assertEqual(result["reference"]["verification"]["assembly"]["status"], "matched")
         self.assertTrue(result["optional_analyses"]["cenp_b"])
         output = console.getvalue()
-        for heading in ("[1/7] RUN INFORMATION", "[2/7] REFERENCE GENOME", "[3/7] CHROMOSOMES AND SEQUENCE PATTERNS",
-                        "[4/7] OUTPUT LOCATION", "[5/7] ANALYSIS SETTINGS", "[6/7] REQUESTED RESULTS", "[7/7] REVIEW AND SAVE"):
+        for heading in ("[1/8] RUN INFORMATION", "[2/8] EXECUTION SETTINGS", "[3/8] REFERENCE GENOME", "[4/8] CHROMOSOMES AND SEQUENCE PATTERNS",
+                        "[5/8] OUTPUT LOCATION", "[6/8] ANALYSIS SETTINGS", "[7/8] REQUESTED RESULTS", "[8/8] REVIEW AND SAVE"):
             self.assertIn(heading, output)
-        self.assertIn("21. Save these settings?", output)
+        self.assertIn("23. Save these settings?", output)
+        self.assertEqual(result["execution"], {"max_workers": rc.default_workers(), "stage_workers": {}})
         self.assertNotIn("Genome input type\n", output)
         for removed in ("This title does not change", "Your answers will be saved", "does not start scientific analysis"):
             self.assertNotIn(removed, output)
@@ -71,14 +72,14 @@ class FormTests(unittest.TestCase):
             self.assertIn("Example: " + str(value), console.getvalue())
 
     def test_custom_motifs_retry_before_moving_to_output_question(self):
-        answers = [""] * 7 + ["2", "(AA)3", "(AT)3,(AT)3", "(AT)3,", "(AT)2", "(at)3, (ta)3"] + [""] * 13
+        answers = [""] * 9 + ["2", "(AA)3", "(AT)3,(AT)3", "(AT)3,", "(AT)2", "(at)3, (ta)3"] + [""] * 13
         with redirect_stdout(io.StringIO()) as console:
             result = form.guided_config(self.config, self.path, self.answers(answers))
         self.assertEqual(result["motifs"], ["(AT)3", "(TA)3"])
         transcript = console.getvalue()
-        before_output = transcript.split("09. Output folder")[0]
+        before_output = transcript.split("11. Output folder")[0]
         self.assertEqual(before_output.count("[ERROR]"), 4)
-        self.assertNotIn("[ERROR]", transcript.split("09. Output folder")[1])
+        self.assertNotIn("[ERROR]", transcript.split("11. Output folder")[1])
         self.assertIn("12 default D3U patterns", before_output)
 
     def test_motif_validation_allows_only_default_subset_for_file_inputs(self):
@@ -166,7 +167,7 @@ class FormTests(unittest.TestCase):
         self.assertIn("sequence linkage pending", found["evidence"])
 
     def test_nonhuman_has_no_automatic_assembly_or_human_chromosome_menu(self):
-        answers = ["", "2", "Mus musculus", "GRCm39", to_relative(self.root / "mouse.fa", self.path.parent),
+        answers = ["", "", "", "2", "Mus musculus", "GRCm39", to_relative(self.root / "mouse.fa", self.path.parent),
                    "", "", "chr1"] + [""] * 14
         with redirect_stdout(io.StringIO()) as console:
             result = form.guided_config(self.config, self.path, self.answers(answers))
@@ -176,8 +177,8 @@ class FormTests(unittest.TestCase):
         self.assertFalse(any("Homo sapiens only" in issue for issue in rc.prerequisite_issues(result)))
         self.assertNotIn("Scientific analysis supports Homo sapiens only", console.getvalue())
         self.assertGreater(console.getvalue().index("Automatic species/assembly validation"),
-                           console.getvalue().index("[7/7] REVIEW AND SAVE"))
-        self.assertNotIn("[WARNING]", console.getvalue().split("[7/7] REVIEW AND SAVE")[0])
+                           console.getvalue().index("[8/8] REVIEW AND SAVE"))
+        self.assertNotIn("[WARNING]", console.getvalue().split("[8/8] REVIEW AND SAVE")[0])
         self.assertEqual(result["reference"]["chromosome_sizes"]["kind"], "calculate")
 
     def test_custom_url_annotations_and_format_options(self):
@@ -272,7 +273,7 @@ class FormTests(unittest.TestCase):
     def test_form_reports_and_saved_records_do_not_expose_absolute_paths(self):
         with redirect_stdout(io.StringIO()) as console, \
                 patch.object(config_cli, "new_template", return_value=(self.config, self.path)):
-            self.assertEqual(config_cli.setup(self.workspace, interactive=True, input_fn=self.answers([""] * 21)), 3)
+            self.assertEqual(config_cli.setup(self.workspace, interactive=True, input_fn=self.answers([""] * 23)), 3)
         self.assertNotIn(str(self.root), console.getvalue())
         self.assertNotIn(self.root.as_posix(), console.getvalue())
         saved = self.path.read_text(encoding="utf-8")

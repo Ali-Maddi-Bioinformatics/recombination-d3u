@@ -115,8 +115,8 @@ class GenomeInputTests(unittest.TestCase):
         older, older_path = rc.new_template(self.workspace)
         rc.save_new_config(older, older_path)
         original = self.genome(older_path)
-        # Select earlier input at question 04, then cancel at question 21.
-        answers = [""] * 3 + ["1"] + [""] * 16 + ["2"]
+        # Select earlier input at question 06, then cancel at question 23.
+        answers = [""] * 5 + ["1"] + [""] * 16 + ["2"]
         with redirect_stdout(io.StringIO()), patch.object(config_cli, "new_template", return_value=(self.config, self.path)):
             self.assertEqual(config_cli.setup(self.workspace, interactive=True, input_fn=self.inputs(answers)), 0)
         self.assertFalse(self.path.parent.exists())
@@ -126,7 +126,7 @@ class GenomeInputTests(unittest.TestCase):
         older, older_path = rc.new_template(self.workspace)
         rc.save_new_config(older, older_path)
         self.genome(older_path)
-        answers = [""] * 3 + ["1"] + [""] * 17
+        answers = [""] * 5 + ["1"] + [""] * 17
         with redirect_stdout(io.StringIO()), patch.object(config_cli, "new_template", return_value=(self.config, self.path)):
             self.assertEqual(config_cli.setup(self.workspace, interactive=True, input_fn=self.inputs(answers)), 3)
         saved = rc.load_config(self.path)
@@ -155,7 +155,7 @@ class GenomeInputTests(unittest.TestCase):
         older, older_path = rc.new_template(self.workspace)
         rc.save_new_config(older, older_path)
         self.genome(older_path)
-        answers = [""] * 3 + ["1"] + [""] * 17
+        answers = [""] * 5 + ["1"] + [""] * 17
         with redirect_stdout(io.StringIO()) as console, \
                 patch.object(config_cli, "new_template", return_value=(self.config, self.path)), \
                 patch.object(config_cli, "materialize_reuse", side_effect=KeyboardInterrupt):

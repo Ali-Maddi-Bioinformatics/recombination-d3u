@@ -19,6 +19,7 @@ from recombination.reference.reference_sources import HUMAN, ASSEMBLIES, canonic
 from recombination.core.path_utils import require_relative, to_relative, display_path, filesystem_error, contained_path
 from recombination.core.shared_cache import reference as cache_reference, validate_reference
 from recombination.core.artifact_refs import resolve_location, location_for, display_location
+from recombination.core.cpu_resources import default_workers
 
 
 SCHEMA_VERSION = 4
@@ -26,6 +27,7 @@ RUN_ID_PATTERN = re.compile(r"run_\d{8}T\d{9}Z_[0-9a-f]{12}\Z")
 MOTIFS = ["(%s)3" % core for core in
           ("AC", "CA", "AG", "GA", "AT", "TA", "CG", "GC", "CT", "TC", "GT", "TG")]
 CHROMOSOMES = ["chr%d" % number for number in range(1, 23)] + ["chrX", "chrY", "chrM"]
+PARALLEL_STAGES = {"S04": "D3U occurrence extraction", "S05": "D3U maps and summaries"}
 
 
 class ConfigError(ValueError):
@@ -77,17 +79,17 @@ def resolve_path(value, config_path):
 
 def execution_settings(config, overrides=None):
     """Scheduling only: deliberately excluded from scientific stage settings."""
-    value = copy.deepcopy(config.get("execution", {"max_workers": 2}))
+    value = copy.deepcopy(config["execution"] if "execution" in config else {"max_workers": default_workers()})
     _object(value, "execution", ["max_workers"], optional=("stage_workers",))
     _integer(value["max_workers"], "execution.max_workers")
     stages = value.setdefault("stage_workers", {})
-    _object(stages, "execution.stage_workers", [], optional=("S04", "S05"))
+    _object(stages, "execution.stage_workers", [], optional=PARALLEL_STAGES)
     for stage, count in stages.items():
         _integer(count, "execution.stage_workers." + stage)
     if overrides:
         if overrides.get("max_workers") is not None:
             value["max_workers"] = overrides["max_workers"]
-        for stage in ("S04", "S05"):
+        for stage in PARALLEL_STAGES:
             if overrides.get(stage) is not None:
                 stages[stage] = overrides[stage]
         return execution_settings({"execution": value})
@@ -136,7 +138,7 @@ def new_template(workspace, config_path=None, now=None):
     return {
         "schema_version": SCHEMA_VERSION,
         "cache": {"mode": "default_only", "profile": "human-defaults-v1"},
-        "execution": {"max_workers": 2, "stage_workers": {}},
+        "execution": {"max_workers": default_workers(), "stage_workers": {}},
         "run": {"id": run_id, "title": "", "created_at": now.isoformat()},
         "paths": {"input_dir": "input", "output_dir": "output"},
         "reference": {"species": HUMAN, "assembly": "hs1",

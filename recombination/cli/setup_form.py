@@ -1,4 +1,4 @@
-"""Approved 21-question console form; no network or genome processing."""
+"""Guided setup with conditional worker questions; no genome processing."""
 
 import math
 from recombination.core.artifact_refs import display_location
@@ -8,7 +8,8 @@ from textwrap import dedent
 from recombination.reference.reference_sources import (HUMAN, ASSEMBLIES, canonical_assembly, is_human,
                                suggestions, identify_reference)
 from recombination.config.run_config import (CHROMOSOMES, MOTIFS, ConfigError, resolve_path,
-                        validate_config, validate_url, validation_notes, validate_motifs)
+                        validate_config, validate_url, validation_notes, validate_motifs,
+                        execution_settings, PARALLEL_STAGES)
 from recombination.core.path_utils import require_relative
 from recombination.cli import console_ui as ui
 from recombination.reference.genome_inputs import discover_genomes, plan_reuse
@@ -60,13 +61,13 @@ def choice(title, explanation, options, input_fn, default=1):
 
 
 def custom_number(title, explanation, default, label, input_fn, *, minimum=0, fraction=False):
-    custom_labels = {"10. Genomic bin size": "Enter another bin size",
-                     "11. Local background radius": "Enter another radius",
-                     "12. Terminal-region radius": "Enter another radius",
-                     "13. Pericentromeric-region radius": "Enter another radius",
-                     "14. Statistical significance threshold": "Enter another threshold",
-                     "19. Figure resolution": "Enter another resolution"}
-    selected = choice(title, explanation, [label, custom_labels.get(title, "Enter another value")], input_fn)
+    custom_labels = {"Genomic bin size": "Enter another bin size",
+                     "Local background radius": "Enter another radius",
+                     "Terminal-region radius": "Enter another radius",
+                     "Pericentromeric-region radius": "Enter another radius",
+                     "Statistical significance threshold": "Enter another threshold",
+                     "Figure resolution": "Enter another resolution"}
+    selected = choice(title, explanation, [label, custom_labels.get(title.split(". ", 1)[-1], "Enter another value")], input_fn)
     if selected == 1:
         return default
     while True:
@@ -84,6 +85,46 @@ def custom_number(title, explanation, default, label, input_fn, *, minimum=0, fr
         except ValueError:
             ui.error("Enter a decimal number greater than 0 and less than 1, for example 0.05."
                 if fraction else "Enter a whole number greater than or equal to %d, without commas." % minimum)
+
+
+def worker_count(title, explanation, input_fn, default, ceiling=None):
+    while True:
+        raw = text_input(title, explanation, input_fn, default=default,
+                         label=str(default), example=str(default))
+        try:
+            value = int(raw)
+            if value < 1 or (ceiling is not None and value > ceiling):
+                raise ValueError()
+            return value
+        except ValueError:
+            ui.error("Enter a whole number from 1 to %d (the global maximum)." % ceiling if ceiling is not None
+                     else "Enter a positive whole number without commas; 1 means sequential execution.")
+
+
+def execution_questions(config, input_fn):
+    current = execution_settings(config)
+    maximum = worker_count("02. Maximum worker processes", """
+        Enter the maximum number of worker processes allowed at the same time
+        within a parallel stage. Enter 1 for sequential execution.
+
+        This is a global ceiling, not a RAM limit. Stages run one after another.
+        Actual concurrency may be lower depending on available CPUs and tasks.
+        The automatic default is available logical CPUs minus one, with a minimum of 1.
+    """, input_fn, current["max_workers"])
+    separate = choice("03. Set worker limits for individual parallel stages?", """
+        Choose whether each parallel stage should have its own worker limit.
+        Stage limits cannot exceed the global maximum selected above.
+        S03 remains sequential.
+    """, ["No — use the global maximum for all parallel stages",
+          "Yes — set a limit for each parallel stage"], input_fn,
+          default=2 if current["stage_workers"] else 1)
+    stages = {}
+    if separate == 2:
+        for stage, description in PARALLEL_STAGES.items():
+            stages[stage] = worker_count(stage + " worker limit — " + description,
+                "    Enter the worker limit for %s.\n    Allowed range: 1 to %d. Enter 1 to run this stage sequentially." %
+                (stage, maximum), input_fn, min(maximum, current["stage_workers"].get(stage, maximum)), ceiling=maximum)
+    config["execution"] = {"max_workers": maximum, "stage_workers": stages}
 
 
 def detect_source(location, path, input_fn):
@@ -116,7 +157,7 @@ def detect_source(location, path, input_fn):
 def source_question(reference, path, input_fn, pending_imports=None):
     while True:
         known = suggestions(reference["species"], reference["assembly"])
-        title = "04. Genome input location"
+        title = "06. Genome input location"
         current, previous = discover_genomes(path)
         candidates = current + previous
         explanation = ("    Select an existing genome input, a suggested genome URL, or enter your own path or URL.\n"
@@ -235,7 +276,7 @@ def review_identity(reference, path, input_fn):
 
 def annotation_question(reference, asset, input_fn, config_path=None):
     sizes = asset == "chromosome_sizes"
-    title = "05. Chromosome-length source" if sizes else "06. Cytoband annotation source"
+    title = "07. Chromosome-length source" if sizes else "08. Cytoband annotation source"
     explanation = ("    Choose how chromosome lengths will be obtained." if sizes else
         "    Choose how cytoband annotations will be obtained.\n\n"
         "    These annotations are used for chromosome bands and centromere-related\n"
@@ -294,7 +335,7 @@ def annotation_question(reference, asset, input_fn, config_path=None):
 
 def summary(config, path):
     ref = config["reference"]
-    section("[7/7] REVIEW AND SAVE")
+    section("[8/8] REVIEW AND SAVE")
     def group(title, rows):
         print("\n" + title)
         for name, value in rows:
@@ -302,6 +343,11 @@ def summary(config, path):
     group("Run", [("Title", config["run"]["title"] or "Not set"), ("ID", config["run"]["id"])])
     group("Locations", [("Input file", "input.json"),
                         ("Output folder", config["paths"]["output_dir"])])
+    execution = execution_settings(config)
+    group("Execution", [("Maximum workers", execution["max_workers"]),
+        ("Per-stage limits", "Set" if execution["stage_workers"] else "Not set — inherit global maximum")] +
+        [(stage + " worker ceiling", min(execution["max_workers"], execution["stage_workers"].get(stage, execution["max_workers"])))
+         for stage in PARALLEL_STAGES])
     def status(field):
         return {"matched": "Matched (source identity)", "user_override": "User override", "not_verified": "Not verified"}[
             ref.get("verification", {}).get(field, {}).get("status", "not_verified")]
@@ -345,24 +391,26 @@ def guided_config(config, path, input_fn=input, pending_imports=None):
     """)
     print("\nRun ID:\n  %s\n\nInput file:\n  %s\n\nRelative paths will be interpreted from this folder:\n  %s" %
           (config["run"]["id"], "input.json", "."))
-    section("[1/7] RUN INFORMATION")
+    section("[1/8] RUN INFORMATION")
     config["run"]["title"] = text_input("01. Run title",
         "    Enter an optional name to help you recognize this analysis.", input_fn,
         default="", label="Not set — leave empty", example="T2T D3U analysis")
-    section("[2/7] REFERENCE GENOME")
+    section("[2/8] EXECUTION SETTINGS")
+    execution_questions(config, input_fn)
+    section("[3/8] REFERENCE GENOME")
     ref = config["reference"]
-    answer = choice("02. Species", "    Select the organism whose genome will be analyzed.",
+    answer = choice("04. Species", "    Select the organism whose genome will be analyzed.",
                     [HUMAN, "Enter another scientific name"], input_fn)
     ref["species"] = HUMAN if answer == 1 else text_input("Species — scientific name", "    Enter the scientific name of the organism.", input_fn)
     if is_human(ref["species"]):
         ref["species"] = HUMAN
-        answer = choice("03. Genome assembly", "    Select your reference genome version.\n"
+        answer = choice("05. Genome assembly", "    Select your reference genome version.\n"
             "    Your sequence and annotation files must belong to this assembly.",
             [ASSEMBLIES["hs1"]["label"], ASSEMBLIES["hg38"]["label"], "Enter another assembly"], input_fn)
         ref["assembly"] = ("hs1", "hg38")[answer - 1] if answer < 3 else canonical_assembly(
             text_input("Genome assembly — custom name or accession", "    Enter the assembly name or accession.", input_fn, example="GCF_000001405.40"))
     else:
-        ref["assembly"] = text_input("03. Genome assembly", "    Enter the assembly name or accession.", input_fn)
+        ref["assembly"] = text_input("05. Genome assembly", "    Enter the assembly name or accession.", input_fn)
     while True:
         ref["source"] = source_question(ref, path, input_fn, pending_imports)
         if review_identity(ref, path, input_fn):
@@ -370,7 +418,7 @@ def guided_config(config, path, input_fn=input, pending_imports=None):
     for asset in ("chromosome_sizes", "cytobands"):
         # The path is passed separately so it is never part of persisted fields.
         ref[asset] = annotation_question(ref, asset, input_fn, config_path=path)
-    section("[3/7] CHROMOSOMES AND SEQUENCE PATTERNS")
+    section("[4/8] CHROMOSOMES AND SEQUENCE PATTERNS")
     explanation = """
         Choose the chromosomes to include.
         chrM refers to the mitochondrial genome.
@@ -380,15 +428,15 @@ def guided_config(config, path, input_fn=input, pending_imports=None):
     """
     custom = True
     if is_human(ref["species"]):
-        custom = choice("07. Chromosomes to analyze", explanation,
+        custom = choice("09. Chromosomes to analyze", explanation,
             ["All 25 human chromosomes\nchr1 through chr22, chrX, chrY and chrM", "Enter a custom chromosome list"], input_fn) == 2
     if custom:
         ref_chroms = text_input("Chromosomes to analyze — custom list" if is_human(ref["species"]) else
-                               "07. Chromosomes to analyze", "    Enter chromosome names separated by commas.", input_fn, example="chr1,chr2,chrX")
+                               "09. Chromosomes to analyze", "    Enter chromosome names separated by commas.", input_fn, example="chr1,chr2,chrX")
         config["chromosomes"] = [part.strip() for part in ref_chroms.split(",")]
     else:
         config["chromosomes"] = list(CHROMOSOMES)
-    answer = choice("08. D3U patterns to search", """
+    answer = choice("10. D3U patterns to search", """
         Choose the repeat patterns to search.
         Each D3U contains three copies of a two-base sequence.
 
@@ -411,8 +459,8 @@ def guided_config(config, path, input_fn=input, pending_imports=None):
                 break
             except ConfigError as error:
                 ui.error(str(error))
-    section("[4/7] OUTPUT LOCATION")
-    answer = choice("09. Output folder", """
+    section("[5/8] OUTPUT LOCATION")
+    answer = choice("11. Output folder", """
         Choose where this run's generated files will be stored.
 
         The default folder has a unique name associated with this run.
@@ -434,14 +482,14 @@ def guided_config(config, path, input_fn=input, pending_imports=None):
                 break
             except ValueError as error:
                 ui.error(str(error))
-    section("[5/7] ANALYSIS SETTINGS")
+    section("[6/8] ANALYSIS SETTINGS")
     settings = [
-        ("10. Genomic bin size", "bin_size_bp", 1000000, "1000000 bp — 1 Mb", 1, False, """
+        ("12. Genomic bin size", "bin_size_bp", 1000000, "1000000 bp — 1 Mb", 1, False, """
             Select the width of each genomic counting window in base pairs.
 
             1000000 bp = 1 Mb
         """),
-        ("11. Local background radius", "local_radius_bins", 15, "15 bins on each side", 1, False, """
+        ("13. Local background radius", "local_radius_bins", 15, "15 bins on each side", 1, False, """
             Select the maximum number of neighboring bins to use on EACH side
             of a peak when estimating its local background.
 
@@ -449,19 +497,19 @@ def guided_config(config, path, input_fn=input, pending_imports=None):
             The peak bin itself is excluded.
             Fewer neighboring bins may be available near chromosome ends.
         """),
-        ("12. Terminal-region radius", "telomere_radius_bp", 1000000, "1000000 bp — 1 Mb", 0, False, """
+        ("14. Terminal-region radius", "telomere_radius_bp", 1000000, "1000000 bp — 1 Mb", 0, False, """
             Select the distance from each chromosome end used to label
             terminal regions.
 
             This setting controls regional annotation.
         """),
-        ("13. Pericentromeric-region radius", "pericentromere_radius_bp", 2500000, "2500000 bp — 2.5 Mb", 0, False, """
+        ("15. Pericentromeric-region radius", "pericentromere_radius_bp", 2500000, "2500000 bp — 2.5 Mb", 0, False, """
             Select the distance from the annotated centromere boundary used
             to label nearby regions as pericentromeric.
 
             Centromere boundaries are derived from acen cytoband annotations.
         """),
-        ("14. Statistical significance threshold", "alpha", 0.05, "0.05", 0, True, """
+        ("16. Statistical significance threshold", "alpha", 0.05, "0.05", 0, True, """
             Select the threshold for the statistical significance filter.
 
             The statistical method and testing family will be finalized
@@ -469,37 +517,37 @@ def guided_config(config, path, input_fn=input, pending_imports=None):
         """)]
     for title, key, value, label, minimum, fraction, explanation in settings:
         config["analysis"][key] = custom_number(title, explanation, value, label, input_fn, minimum=minimum, fraction=fraction)
-    section("[6/7] REQUESTED RESULTS")
+    section("[7/8] REQUESTED RESULTS")
     questions = [
-        ("15. Export D3U occurrence tables?", "d3u_tables", """
+        ("17. Export D3U occurrence tables?", "d3u_tables", """
             Save tables describing the detected D3U occurrences.
 
             Disabling this export does not remove internal data needed
             to produce other selected results.
         """),
-        ("16. Generate D3U statistical results?", "statistics", """
+        ("18. Generate D3U statistical results?", "statistics", """
             Request genomic bin counts, chromosome-level peaks,
             local statistical tests and significance results.
         """),
-        ("17. Generate Circos figures?", "circos", """
+        ("19. Generate Circos figures?", "circos", """
             Request circular genome-wide D3U density figures
             and a combined figure panel.
         """)]
     for title, key, explanation in questions:
         config["outputs"][key] = choice(title, explanation, ["Yes", "No"], input_fn) == 1
-    answer = choice("18. Figure file formats", """
+    answer = choice("20. Figure file formats", """
         Choose the file formats for generated figures.
 
         These settings apply when the requested figures are generated.
     """, ["PNG and JPG", "PNG only", "JPG only"], input_fn)
     config["outputs"]["formats"] = (["png", "jpg"], ["png"], ["jpg"])[answer - 1]
-    config["outputs"]["dpi"] = custom_number("19. Figure resolution", """
+    config["outputs"]["dpi"] = custom_number("21. Figure resolution", """
         Select the image resolution in dots per inch (DPI).
 
         Higher values produce larger images and may require more
         memory and processing time.
     """, 600, "600 DPI", input_fn, minimum=1)
-    config["optional_analyses"]["cenp_b"] = choice("20. Include CENP-B analysis?", """
+    config["optional_analyses"]["cenp_b"] = choice("22. Include CENP-B analysis?", """
         Request an additional search for CENP-B recognition-sequence
         candidates and their distribution relative to cytoband annotations.
 
@@ -508,7 +556,7 @@ def guided_config(config, path, input_fn=input, pending_imports=None):
     """, ["Yes", "No"], input_fn, default=1) == 1
     validate_config(config, path)
     summary(config, path)
-    answer = choice("21. Save these settings?", "", [
+    answer = choice("23. Save these settings?", "", [
         "Save settings\nSave input.json, reserve this run's output folder,\nreload the saved file and check the configuration.",
         "Cancel\nCancel without saving the input file or creating\nthis run's output folder."], input_fn)
     return config if answer == 1 else None

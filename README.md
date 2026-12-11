@@ -665,14 +665,16 @@ hs1 network/local transfer toggle unchanged; it uses the owner's current source 
 
 ### Configurable chromosome workers (S04/S05)
 
-S04 and the per-chromosome part of S05 default to two workers; S03 remains
+S04 and the per-chromosome part of S05 default to available logical CPUs minus
+one, with a minimum of one worker; S03 remains
 sequential. The stage graph still runs in order. Workers do not create nested
 worker pools. S05 integrated tables remain sequential and preserve configured
 chromosome order regardless of completion order. There is no RAM limit or RAM
 admission control; the owner chooses concurrency for the host's available memory.
 
-New inputs include this optional execution block (older inputs without it also
-default to two workers):
+New inputs save the detected default in the optional execution block. Older
+inputs without it use the current system's detected default. Explicit saved
+values remain unchanged when moving between machines. For example:
 
 ```json
 "execution": {
@@ -686,6 +688,25 @@ for different stage limits. `1` selects the original in-process sequential path.
 Actual concurrency is capped by the global ceiling, stage limit, available logical
 CPUs/CPU affinity and number of selected chromosomes. Only S04/S05 overrides are
 currently accepted. Scheduling settings do not enter scientific cache signatures.
+
+During `init --interactive` (or the initial guided menu), the execution section
+appears after the run title. It asks for the global maximum (default: available
+logical CPUs minus one, minimum 1), then
+whether to set separate stage limits (default: No). Choosing Yes asks for every
+currently parallel stage: S04 and S05. Each stage defaults to the global maximum
+unless a saved initial override was supplied; the form rejects values above the
+global ceiling. Enter accepts the displayed default, and 1 selects sequential
+execution. The review shows these settings before saving them in `input.json`.
+
+Plain `init` creates a template without questions. Initial CLI options persist
+worker settings in that template; with `--interactive`, they seed the form's
+editable defaults. They also work with the tiny `--demo` fixture:
+
+```bash
+python main.py init --interactive
+python main.py init --workers 4 --s04-workers 4 --s05-workers 2
+python main.py init --demo --workers 1
+```
 
 Run-only CLI overrides leave `input.json` unchanged:
 

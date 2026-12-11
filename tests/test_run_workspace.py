@@ -64,7 +64,7 @@ class WorkspaceTests(unittest.TestCase):
         self.assertNotIn("../shared.fa", console.getvalue())
 
     def test_custom_output_prompt_retries_then_keeps_contained_path(self):
-        answers = [""] * 8 + ["2", "../escape", "output/custom"] + [""] * 12
+        answers = [""] * 10 + ["2", "../escape", "output/custom"] + [""] * 12
         with redirect_stdout(io.StringIO()) as console:
             config = form.guided_config(self.config, self.path, self.inputs(answers))
         self.assertEqual(config["paths"]["output_dir"], "output/custom")

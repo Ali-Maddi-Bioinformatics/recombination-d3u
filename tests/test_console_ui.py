@@ -134,8 +134,8 @@ class ConsoleTests(unittest.TestCase):
             with redirect_stdout(io.StringIO()) as output:
                 source = form.source_question(config["reference"], path, lambda prompt: "input/mouse.fa")
             self.assertEqual(source["location"], "input/mouse.fa")
-            self.assertIn("-" * 72 + "\n\033[1;36m04. Genome input location\033[0m", output.getvalue())
-            self.assertLess(output.getvalue().index("-" * 72), output.getvalue().index("04. Genome input location"))
+            self.assertIn("-" * 72 + "\n\033[1;36m06. Genome input location\033[0m", output.getvalue())
+            self.assertLess(output.getvalue().index("-" * 72), output.getvalue().index("06. Genome input location"))
 
     def test_nonhuman_validation_limitation_is_a_final_note_not_a_missing_prerequisite(self):
         from recombination.config import run_config as rc

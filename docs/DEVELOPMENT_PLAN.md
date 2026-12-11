@@ -4,6 +4,26 @@ For current functionality, inputs, outputs, and usage, see [README.md](../README
 For source locations, package imports and executable commands, see
 [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 
+## Worker settings in initial setup (2026-12-11)
+
+The owner requested worker selection during initial and interactive setup.
+The guided form now asks for the global maximum after the run title, followed
+by a numeric No/Yes choice for separate stage ceilings. Yes requests S04 and
+S05 limits in stage order; all counts must be positive integers, and guided
+stage limits cannot exceed the global maximum. The global default is available
+logical CPUs minus one, with a minimum of one worker. Separate limits default
+to off. CPU affinity is respected where supported. New inputs persist the
+detected count; explicit saved counts remain unchanged. Inputs without an
+execution block use the detected default. The review includes the settings, which are
+saved in the existing `execution` block. The form now has eight sections.
+
+Noninteractive `init` and `init --demo` accept `--workers`, `--s04-workers`, and
+`--s05-workers` as persisted initial settings. With `init --interactive`, these
+flags seed editable defaults. Existing `run` flags remain transient overrides.
+This changes setup only; scientific calculations, cache signatures, progress
+reporting, and checkpoint behavior remain unchanged. Validation uses small
+synthetic setup fixtures without downloading or processing a human genome.
+
 ## Configurable S04/S05 multiprocessing (2026-12-11)
 
 Owner approved optional chromosome-level multiprocessing for both S04 and S05,
