@@ -4,6 +4,88 @@ For current functionality, inputs, outputs, and usage, see [README.md](../README
 For source locations, package imports and executable commands, see
 [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 
+## S07 implementation status (owner approved for commit)
+
+Implemented separate Poisson kernels, a statistics adapter and grouped reporting
+in `recombination/analysis/poisson_kernels.py`, `d3u_statistics.py` and
+`recombination/core/statistics_progress.py`. The kernels preserve the legacy
+peak/background/Poisson/summary equations and comment migrated Empirical and
+colony operations. Original legacy modules, S04-S06 scientific adapters, reference
+I/O and existing cache-policy code remain unchanged. Prepared S03 cytobands use
+the old inclusive conversion and annotation helper; S07 is sequential.
+
+Numeric and annotation chromosome receipts are independent. Numeric recipes
+exclude annotation settings/alpha; annotation recipes depend on selected peak
+bounds, length and chromosome-specific cytobands. Global Poisson BH, assembled
+peaks, filtering and the method report have separate receipts. Per-artifact
+default eligibility allows a custom alpha or annotation to reuse default shared
+tests/BH, while custom outputs stay private. Numeric backend/version is recorded.
+CSV reads use round-trip precision, and small old-function comparisons include
+exact numerical values, sorting and the final peak CSV bytes. Both Poisson q
+columns are retained; there are no active Colony/Empirical records or columns.
+
+`output/d3u_statistics.json` references the four agreed deliverables. Empty
+nuclear selection produces headers and an explicit no-tests message. The console
+shows chromosomes above Poisson pairs, named final tasks without an invented BH
+percentage, and final grouped integrity verification. The default pipeline now
+completes S00-S07 and stops at pending S08 with exit 3; S11 integration is also
+still pending. Full archived hs1 comparison remains deferred.
+
+Validation uses tiny synthetic references only. Focused acceptance covers old
+numeric/annotation/summary parity, Poisson known values/fallback identity, BH
+ties/order/NaNs and D3U-only family effects, empty output, shared/private parity,
+alpha/annotation/background invalidation, disabled exports, corrupt/missing final
+outputs, chromosome resume and interruption inside BH or an incomplete CSV write.
+The initial cytoband-invalidation test edited a regenerable S03 output; it was
+corrected to edit its original local input and then passed. No real-genome scan,
+download, new branch, Circos modification or commit was performed.
+
+## Approved S07 contract (implementation authorized; commit requires owner approval)
+
+Preserve the old statistics formulas and stored coordinates. Consume S06 bins
+and S03 annotations without rescanning FASTA or rebuilding counts. Select one
+highest-density peak per D3U pair/chromosome, then highest count and earliest
+bin for ties. Exclude chrM. Use configured flanking bins (default 15 each side),
+excluding the peak, and estimate local rate from total background count/bases.
+Retain the old Poisson upper tail, pseudocount fold ratios and chromosome/local
+summaries. No-neighbor behavior remains lambda=0, p=0 for positive counts and
+p=1 for zero counts. Do not silently substitute missing p-values for this case.
+Preserve source for Colony and Empirical operations by commenting their migrated
+calls, fields, corrections and report text; neither executes in the S07 path.
+
+Run BH once over all D3U Poisson tests after chromosome checkpoints finish.
+Keep both global and by-signal Poisson q columns; they coincide with only D3U.
+Exclude colony tests before correction and report resulting q/significance
+differences. Filter on global Poisson q <= alpha (default .05). Preserve old
+annotation coordinates, acen bounds, edge distances, class priority and missing
+acen behavior; default terminal/pericentromeric radii are 1 Mb/2.5 Mb.
+
+Retain Pair_Summary.csv, Per_Chromosome_Peak_Statistics.csv,
+Significant_Peaks_Poisson_FDR_<alpha>.csv and README_Statistics_Analysis.txt.
+Keep Signal_Type=D3U, original sorting, zero bins and unweighted density means.
+No analyzable chromosomes produce header-bearing empty tables and an explicit
+no-tests message; no significant peaks produce a header-only significant table.
+State the maximum-selection limitation in the method report; reproducing the
+legacy calculation does not establish post-selection inferential validity.
+
+Run sequentially. Separate per-chromosome numeric and annotation checkpoints;
+perform final BH, merged output and alpha filtering as separate atomic units.
+Annotation-only changes must not repeat tests/BH, alpha-only changes only rebuild
+filter/report/index, and DPI/worker changes must not invalidate statistics.
+Retain completed units on interruption, including interruption during final BH
+or publication. Shared eligibility is per artifact for default configurations;
+custom settings remain private where relevant. Include numeric backend/method
+identity. Cache/no-cache results must agree, with no unnecessary CSV copies.
+Show chromosomes above per-chromosome pair progress, then explicit final tasks;
+do not invent a BH percentage. Finalize progress on success/failure/interruption.
+
+Test small fixtures only: old-function parity, ties, zeros, short bins, no
+neighbors, Poisson tails, BH order/ties/NaNs and D3U-only family, annotation,
+empty output, caching, targeted invalidation/repair and interruptions. Full
+archived hs1 comparison remains deferred. No S08 changes or commits authorized.
+The owner also reported successful manual S06 acceptance; no new real-data
+execution is performed as part of this implementation.
+
 ## S06 implementation status (2026-12-11; owner approved for commit)
 
 Implemented a separate `recombination/analysis/d3u_bins.py` adapter and S06
@@ -612,7 +694,8 @@ M1/M2 are accepted. M3 is implemented; small-data checks pass and full-data
 acceptance remains pending as recorded above;
 M4 is implemented with focused small-data checks under the contract above;
 M5 preservation and same-branch policy are agreed; S06 is implemented and
-owner-approved, and S07 onward remain pending. The later owner decision requires colony code to be
+owner-approved, S07 is implemented and owner-approved, and S08 onward remain
+pending. The later owner decision requires colony code to be
 commented and preserved, superseding removal wording in the original draft.
 Each milestone is reviewed and approved separately; commits and branch
 operations are not implied by implementation approval.
@@ -697,7 +780,7 @@ the interactive save; standalone validation still reports its final notes.
 | M3 (implemented; owner normal-path acceptance reported) | Reference acquisition and FASTA preparation (S01-S03), Python replacement, manual-input handling | Owner reports full hs1 network acquisition from a clean workspace and same-run/cross-run reuse; synthetic recovery evidence remains separate |
 | M4 (implemented; owner normal-path acceptance reported; final scientific comparison deferred) | Integrate legacy-compatible D3U S04-S05; preserve coordinates/counts and comment migrated colony code | Small-data legacy-oracle/recovery checks plus owner-reported full hs1 S00-S05 and cache reuse; old hs1 results are relocated and currently unavailable |
 | M5 (preservation policy agreed) | Preserve source/data evidence on the current branch; no branch split; comment colony dependencies during downstream integration | Source/data inventory reviewed; old hs1 baseline relocated by owner; final scientific comparison deferred |
-| M6 (S06 implemented and owner-approved; S07 pending) | Shared binning and D3U statistics (S06-S07); preserve approved legacy rules and exclude colony tests | Small S06 boundary/zero-bin/short-final-bin/legacy/cache/recovery checks; peak/FDR integration remains S07 |
+| M6 (S06 and S07 implemented and owner-approved) | Shared binning and Poisson-only D3U statistics (S06-S07); preserve approved legacy rules; comment colony/Empirical work | Small legacy-oracle, boundary, peak/annotation/BH, cache, invalidation and recovery checks; full archived hs1 comparison deferred |
 | M7 | D3U visualization (S08) and separate plot invalidation | Counts agree with shared bins; visual review; plot-only changes reuse extraction and statistics |
 | M8 | Decide CENP-B scope and integrate its optional scan/plot stages (S09-S10) | Disabled branch is explicit; saved-CSV redraw and independent invalidation verified |
 | M9 | Legacy result compatibility, publication exports, provenance, and user-run acceptance (S11) | Manuscript exports contain no colony results; accepted legacy data remain intact; full-data execution requires separate authorization |

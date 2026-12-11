@@ -39,6 +39,8 @@ recombination/                  # Importable application package
   analysis/                     # D3U adapters and standalone CENP-B analysis
     d3u_pipeline.py              # S04/S05 legacy-compatible D3U adapters
     d3u_bins.py                  # S06 legacy-statistics binning and checkpoint index
+    d3u_statistics.py            # S07 independent tests, annotation, BH and filtering
+    poisson_kernels.py           # Preserved Poisson kernels; Empirical/colony code commented
     d3u_workers.py               # Isolated chromosome jobs, no nested workers
     cenp_b_analysis.py
     cenp_b_plots.py

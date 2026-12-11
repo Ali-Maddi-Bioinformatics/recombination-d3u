@@ -32,6 +32,9 @@ class D3UConsole:
             elif final and status != "COMPLETED" and batch["current"]:
                 rows.append("Stopped at %s: %d / %d files verified" %
                             (batch["current"], batch["file_done"], batch["file_total"]))
+        elif phase == "statistics_final":
+            rows = ["Statistics finalization — " + batch["current"] + " | " +
+                    (status if final else batch.get("task_status", "running").upper())]
         elif phase == "integrated":
             rows = [self.bar("Built integrated D3U bins" if stage == "S06" else "Built integrated D3U maps", batch["done"], batch["total"], "tables", status),
                     "Current signal: " + (batch["current"] or "Preparing") + " | " + batch["detail"]]
@@ -41,9 +44,14 @@ class D3UConsole:
                                else ("Registered D3U maps", "maps"))
             if stage == "S06":
                 label, sub_label, unit = "Binned D3U chromosomes", "Counted D3U pairs", "pairs"
+            if stage == "S07":
+                label, sub_label, unit = "Analyzed D3U chromosomes", "Completed Poisson pairs", "pairs"
             rows = [self.bar(label, batch["done"], batch["total"], "chromosomes", status),
                     self.bar(sub_label + " — " + (batch["current"] or "Preparing"),
                              batch["sub_done"], batch["sub_total"], unit, status)]
+            if stage == "S07" and batch["total"] == 0:
+                rows = ["Analyzed D3U chromosomes | No analyzable chromosomes" + (" | " + status if status else ""),
+                        "Poisson pairs | No tests performed"]
             if batch["detail"] and not final:
                 rows[1] += " | " + batch["detail"]
             if batch.get("workers"):
@@ -86,7 +94,7 @@ class D3UConsole:
         hidden = {"PROGRESS", "CACHE_HIT", "CACHE_MISS", "CACHE_SAVE",
                   "UNIT_START", "UNIT_DONE", "UNIT_SKIP", "D3U_UPDATE", "WORKER_MAP_REGISTERED",
                   "WORKER_FAILED", "WORKER_INTERRUPTED", "WORKER_PLAN"}
-        if action not in hidden | {"D3U_START", "D3U_PHASE", "D3U_END"}:
+        if action not in hidden | {"D3U_START", "D3U_PHASE", "D3U_TASK", "D3U_END"}:
             self.close()
             return False  # Never hide corruption, lock waits, warnings or errors.
         if action == "D3U_START":
@@ -105,7 +113,7 @@ class D3UConsole:
             self.close()
         stamp = time.monotonic()
         final = action == "D3U_END"
-        if action == "D3U_START" or changed or final or stamp - self.last >= 2:
+        if action in ("D3U_START", "D3U_TASK") or changed or final or stamp - self.last >= 2:
             self.render(event, final=final)
             self.last = stamp
         self.previous = event

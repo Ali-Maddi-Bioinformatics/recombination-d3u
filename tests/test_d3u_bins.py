@@ -92,7 +92,7 @@ class BinTests(unittest.TestCase):
         with patch.object(legacy, "build_colony_map", side_effect=AssertionError("no colonies")):
             runner, events = self.run_pipeline(path)
         self.assertEqual(runner.state["stages"]["S06"]["state"], "completed")
-        self.assertEqual(runner.state["stages"]["S07"]["state"], "blocked")
+        self.assertEqual(runner.state["stages"]["S07"]["state"], "completed")
         self.assertFalse((path.parent / "output/d3u_tables.json").exists())
         index = self.index(path)
         self.assertEqual(index["chromosomes"], ["chr1", "chr2"])

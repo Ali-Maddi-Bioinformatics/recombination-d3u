@@ -442,10 +442,11 @@ to test the runner. No arguments continue to open the setup menu.
 S00 validates the entire saved configuration and publishes a small validation
 receipt. M3 implements S01-S03 reference preparation. M4 implements chromosome
 D3U extraction and maps in S04-S05 (see below). S06 builds legacy-compatible
-D3U bin counts. Later scientific stages remain
+D3U bin counts. S07 computes legacy-compatible Poisson statistics and regional
+annotations. Later scientific stages remain
 explicitly `blocked`, and unrequested branches are `disabled`. Reference stages
 themselves do not execute scientific searches; the run command now proceeds to
-the requested D3U stages. CENP-B, statistics and plotting are not yet integrated.
+the requested D3U stages. CENP-B and plotting are not yet integrated.
 
 Execution metadata lives inside this run's chosen output folder:
 
@@ -495,8 +496,8 @@ different output path is selected. Avoid editing inputs during execution.
 Runner exit statuses: `0` all requested stages completed/reused, `1` stage
 failure, `2` invalid configuration or execution precondition (including a busy
 run), `3` pending prerequisites or unimplemented handlers, `130` interruption.
-With S06 integrated, the default run completes S00-S06 and returns `3` at the
-pending S07 statistics boundary. Its next invocation can reuse all seven stages. CENP-B and final
+With S07 integrated, the default run completes S00-S07 and returns `3` at the
+pending S08 Circos boundary. Its next invocation can reuse all eight stages. CENP-B and final
 export integration also remain pending; exit `3` does not itself mean failure.
 Existing setup/validation flags keep
 their earlier behavior; `--run` does not launch the stage runner.
@@ -701,7 +702,7 @@ Changing only worker counts, significance/background settings, or figure setting
 does not invalidate bins. Changing bin width rebuilds bins without rescanning
 FASTA. Missing integrated tables are reconstructed from chromosome checkpoints.
 
-No statistical tests or BH correction run in S06. S07 remains pending. Circos
+No statistical tests or BH correction run in S06; S07 performs them. Circos
 still has its legacy boundary/final-bin discrepancies; aligning it with S06 is
 reserved for S08. Full archived hs1 equivalence is deferred until the owner's
 relocated results become available. S06 validation currently uses tiny fixtures.
@@ -709,6 +710,69 @@ relocated results become available. S06 validation currently uses tiny fixtures.
 ```bash
 python -m unittest tests.test_d3u_bins -v
 ```
+
+### Poisson statistics and regional annotations (S07)
+
+S07 reads validated S06 bin tables and S03 prepared cytobands. It does not
+rescan FASTA or recount occurrences. For each selected pair and nuclear
+chromosome it selects the highest-density bin, breaking ties by count and then
+the earliest bin index. The local background uses up to the configured number
+of bins on each side (default 15), excluding the peak itself. The local rate is
+total background count divided by total background bases; lambda is that rate
+times the peak-bin length. Poisson reports `P(X >= observed)` using the existing
+SciPy survival-function path or the preserved legacy fallback. Numeric backend
+identity is part of checkpoint keys.
+
+The legacy no-neighbor behavior is intentional: lambda is zero, a positive
+observed count produces p=0, and a zero count produces p=1. Fold ratios retain
+the old +1 pseudocounts. The peak is selected as a chromosome maximum before
+testing; reproducing these legacy scores does not establish post-selection
+inferential validity. Empirical and colony calls/fields/corrections are commented
+in the new adapter; the original legacy implementation remains unchanged.
+
+BH is applied once to all D3U Poisson peak tests, excluding colony tests. Both
+`Poisson_Local_Q_Global_BH` and `Poisson_Local_Q_By_Signal_BH` are retained and
+coincide because `Signal_Type` is always `D3U`. The significant table uses
+`Poisson_Local_Q_Global_BH <= alpha`, default .05. Removing colony tests may
+change global q-values versus old mixed D3U/colony outputs; it does not change
+the underlying D3U Poisson tests. Pair summaries preserve the old unweighted
+means/medians over all bins, including zeros.
+
+Regional annotation uses the original acen interval, one-based inclusive
+conversion, edge distances and class priority: centromeric, p_terminal,
+q_terminal, p_pericentromeric, q_pericentromeric, internal. Default terminal and
+pericentromeric radii are 1 Mb and 2.5 Mb. Without acen, centromere-dependent
+values remain unavailable, the arm is unknown, and the old terminal/internal
+classification is retained. Annotation distances are unrelated to the disabled
+inter-occurrence distance columns.
+
+`output/d3u_statistics.json` indexes `Pair_Summary.csv`,
+`Per_Chromosome_Peak_Statistics.csv`,
+`Significant_Peaks_Poisson_FDR_<alpha>.csv`, and
+`README_Statistics_Analysis.txt` through relative or typed cache references.
+No duplicate S06 bin exports are made. A chrM-only run writes header-bearing
+empty statistics and a no-tests message. No significant peaks means a header-only
+significant table. Missing values in CSVs are blank, preserving legacy output.
+
+Execution is sequential. Numeric tests and annotations have independent
+chromosome checkpoints; global BH, the annotated table, alpha filtering and
+the report have separate atomic checkpoints. A stop during BH or publication
+does not discard completed chromosome tests. Changing only cytobands/radii
+rebuilds affected annotations and downstream tables, not tests/BH. Changing
+alpha only rebuilds filtering/report/index. Worker limits, DPI and figure
+formats do not invalidate statistics. Default eligible artifacts share the
+workspace cache; custom settings stay private where they affect the calculation.
+Thus a custom alpha can reuse default shared tests/BH without sharing its custom
+filtered table. Progress shows chromosomes above Poisson pairs, followed by
+explicit final tasks and integrity checks; BH has no invented percentage.
+
+```bash
+python -m unittest tests.test_d3u_statistics -v
+```
+
+Acceptance uses tiny fixtures, old-function comparisons, cache/private parity,
+interruption/repair and targeted invalidation tests. Full archived hs1 parity
+remains deferred until the owner's relocated old outputs are available.
 
 ### Configurable chromosome workers (S04/S05)
 
