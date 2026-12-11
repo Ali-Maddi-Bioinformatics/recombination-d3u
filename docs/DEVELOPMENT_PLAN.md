@@ -4,6 +4,41 @@ For current functionality, inputs, outputs, and usage, see [README.md](../README
 For source locations, package imports and executable commands, see
 [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 
+## Approved S06 contract (2026-12-11; implementation authorized, commit gated)
+
+Preserve legacy D3U calculations with minimal changes. Corrections are permitted
+only for identified, documented errors or consequences of excluding colony work;
+report numerical effects. S06 uses the existing statistics binning convention:
+one-based inclusive bin bounds, zero-based bin indices, all bins including zero
+counts, a truncated final bin, and density normalized by actual bin length.
+Keep the legacy stored occurrence coordinates and calculate the midpoint as
+`(Start_Locus + End_Locus) // 2`, then `(midpoint - 1) // bin_size`.
+Exclude chrM from bins/statistics as before, while retaining its S04/S05 outputs.
+Use the selected orientation-pair maps from S05 without inventing absent motifs.
+Retain the ten D3U bin columns; comment preserved colony calculations/columns
+rather than deleting them. No statistical tests or BH correction belong to S06.
+
+Consume S05 tables and S03 prepared chromosome lengths; do not rescan FASTA.
+Use chromosome checkpoints, eligible default shared cache and custom private
+results, with grouped overall chromosome and per-chromosome signal progress.
+Execution worker counts and S07/plot settings must not change scientific bin
+identity. S06 starts sequentially; S04/S05 multiprocessing remains unchanged.
+Test only small fixtures: exact legacy-statistics comparisons excluding colony
+outputs, boundary events, zero/empty bins, short final bins, chromosome policy,
+cache reuse/repair, interruption and targeted invalidation.
+
+Statistics are the binning reference. The Circos boundary convention and final-bin
+density normalization will be aligned with S06 in S08, not during this work.
+Do not silently rewrite statistics to reproduce the old Circos discrepancies.
+S07 excludes Colony tests before BH and reports changed global q-values or
+significant D3U records. The full archived hs1 comparison remains deferred until
+the owner's relocated old outputs are available at final acceptance.
+
+The owner authorized committing pre-existing changes, with restoration of the
+UCSC hs1 source in a separate commit, followed by a separate commit for this
+agreement. Implementation changes require fresh owner approval before commit.
+No new branch, real-genome processing, or Circos changes are authorized here.
+
 ## M5 preservation agreement and owner manual acceptance (2026-12-11)
 
 The owner approved the M5 inventory and preservation policy. Continue on
