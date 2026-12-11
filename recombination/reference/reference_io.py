@@ -24,9 +24,9 @@ BASES = set(b"ACGTRYSWKMBDHVNacgtryswkmbdhvn")
 SUFFIXES = (".fa", ".fasta", ".fna", ".fas", ".fa.gz", ".fasta.gz", ".fna.gz", ".zip")
 
 # TEMPORARY hs1 transfer source. Restore the URL line after manual acceptance.
-# HS1_TRANSFER_SOURCE = ASSEMBLIES["hs1"]["genome"]
-HS1_TRANSFER_SOURCE = r"G:\genome.fa.gz"
-
+HS1_TRANSFER_SOURCE = ASSEMBLIES["hs1"]["genome"]
+# HS1_TRANSFER_SOURCE = r"G:\genome.fa.gz"
+# HS1_TRANSFER_SOURCE = "reference-test-data/hs1.fa.gz"
 
 def hs1_local_source(url):
     if url == ASSEMBLIES["hs1"]["genome"] and HS1_TRANSFER_SOURCE != url:
