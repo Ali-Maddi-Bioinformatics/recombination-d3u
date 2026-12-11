@@ -39,18 +39,18 @@ class ChromosomeConsole:
         status = event.get("batch_status", "running").upper()
         total, done, checked = batch["total"], batch["done"], batch["checked"]
         suffix = " | " + status if final else ""
-        rows = ["S02 | Checking file integrity %s %d / %d chromosomes (%.1f%%)%s" %
-                (ui.progress_bar(checked, total), done, total, 100 * checked / total if total else 0, suffix),
-                "S02 | Prepared selected chromosomes %s %d / %d chromosomes (%.1f%%)%s" %
-                (ui.progress_bar(done, total), done, total, 100 * done / total if total else 0, suffix)]
+        rows = ["S02 | Prepared selected chromosomes %s %d / %d chromosomes (%.1f%%)%s" %
+                (ui.progress_bar(done, total), done, total, 100 * done / total if total else 0, suffix),
+                "S02 | Checking file integrity %s %d / %d chromosomes (%.1f%%)%s" %
+                (ui.progress_bar(checked, total), done, total, 100 * checked / total if total else 0, suffix)]
         if batch["current"] and not final:
             rows[1] += " | %s: %s bases read" % (batch["current"], format(batch["bases"], ","))
         cursor = sys.stdout.isatty() and ui.color_enabled(sys.stdout)
         if cursor:
             width = max(1, shutil.get_terminal_size().columns - 1)
             if width < 110:
-                rows[0] = rows[0].replace("Checking file integrity", "Integrity")
-                rows[1] = rows[1].replace("Prepared selected chromosomes", "Prepared")
+                rows[0] = rows[0].replace("Prepared selected chromosomes", "Prepared")
+                rows[1] = rows[1].replace("Checking file integrity", "Integrity")
             if self.active:
                 print("\033[2A", end="")
             for row in rows:
