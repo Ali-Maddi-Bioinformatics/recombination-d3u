@@ -79,6 +79,7 @@ class PreparationTests(unittest.TestCase):
         self.config["reference"].update({"source": {"kind": "fasta", "location": "input/genome/test.fa"},
                                          "chromosome_sizes": {"kind": "calculate", "location": None},
                                          "cytobands": {"kind": "local", "location": "input/bands.tsv"}})
+        self.config["execution"]["max_workers"] = 1
         rc.save_new_config(self.config, self.path)
         (self.root / "input/genome/test.fa").write_bytes(FASTA)
         (self.root / "input/bands.tsv").write_bytes(BANDS)

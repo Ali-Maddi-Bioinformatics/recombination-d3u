@@ -19,7 +19,8 @@ class ChromosomeProgressTests(unittest.TestCase):
     def run_demo(self, workspace):
         _, path = create_demo(workspace)
         events = []
-        runner = Runner(path, lambda c: reference_stages_for(c, path.parent), on_event=events.append)
+        runner = Runner(path, lambda c: reference_stages_for(c, path.parent), on_event=events.append,
+                        execution_overrides={"max_workers": 1})
         self.assertEqual(runner.run(), 3)
         return events
 

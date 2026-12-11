@@ -75,6 +75,25 @@ def resolve_path(value, config_path):
     return contained_path(value, Path(config_path).resolve().parent)
 
 
+def execution_settings(config, overrides=None):
+    """Scheduling only: deliberately excluded from scientific stage settings."""
+    value = copy.deepcopy(config.get("execution", {"max_workers": 2}))
+    _object(value, "execution", ["max_workers"], optional=("stage_workers",))
+    _integer(value["max_workers"], "execution.max_workers")
+    stages = value.setdefault("stage_workers", {})
+    _object(stages, "execution.stage_workers", [], optional=("S04", "S05"))
+    for stage, count in stages.items():
+        _integer(count, "execution.stage_workers." + stage)
+    if overrides:
+        if overrides.get("max_workers") is not None:
+            value["max_workers"] = overrides["max_workers"]
+        for stage in ("S04", "S05"):
+            if overrides.get(stage) is not None:
+                stages[stage] = overrides[stage]
+        return execution_settings({"execution": value})
+    return value
+
+
 def run_root(config_path):
     path = Path(config_path)
     if path.name != "input.json":
@@ -117,6 +136,7 @@ def new_template(workspace, config_path=None, now=None):
     return {
         "schema_version": SCHEMA_VERSION,
         "cache": {"mode": "default_only", "profile": "human-defaults-v1"},
+        "execution": {"max_workers": 2, "stage_workers": {}},
         "run": {"id": run_id, "title": "", "created_at": now.isoformat()},
         "paths": {"input_dir": "input", "output_dir": "output"},
         "reference": {"species": HUMAN, "assembly": "hs1",
@@ -177,7 +197,8 @@ def validate_config(config, config_path):
     """
     _object(config, "input", ["schema_version", "run", "paths", "reference",
                               "chromosomes", "motifs", "analysis", "outputs",
-                              "optional_analyses"], optional=("cache",))
+                              "optional_analyses"], optional=("cache", "execution"))
+    execution_settings(config)
     if type(config["schema_version"]) is not int or config["schema_version"] not in (3, SCHEMA_VERSION):
         _fail("schema_version", "supported input versions are 3 and 4; older layouts require explicit migration")
     if "cache" in config:

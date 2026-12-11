@@ -4,6 +4,59 @@ For current functionality, inputs, outputs, and usage, see [README.md](../README
 For source locations, package imports and executable commands, see
 [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 
+## Configurable S04/S05 multiprocessing (2026-12-11)
+
+Owner approved optional chromosome-level multiprocessing for both S04 and S05,
+default two workers, S03 sequential, no RAM ceiling. This supersedes M4's original
+sequential-only scheduling and the earlier proposed six-GB budget. Each worker
+performs all work for one chromosome without nested workers. The server owner
+will measure memory and tune worker counts; no real-data benchmark is authorized.
+
+Implemented optional `execution.max_workers` (default 2) and S04/S05 stage limits,
+plus transient `run --workers`, `--s04-workers`, `--s05-workers` flags. A limit of
+1 uses the original in-process path. Scheduling is excluded from scientific keys.
+The unchanged scientific adapter remains the ordering/manifest authority.
+Bounded spawn workers use existing chromosome transactions and cache locks;
+only the parent writes run state, logs and UI. Results transfer as small metadata,
+are checked against durable receipts, and are rebound in configured order without
+repeating scientific computation or CSV semantic validation. Completed whole-stage
+cache hits bypass the pool. Partial units preserve the existing keys.
+
+Worker progress uses fixed slots under one main chromosome bar, with one status
+line and one motif/map detail bar per visible slot. Excess slots are summarized
+on small terminals; events retain all slots and PIDs. Stages remain sequential;
+S05 integrated maps and final verification remain sequential. Cancellation stops
+dispatch, drains committed results, requests cooperative stop and then joins or
+terminates remaining children after a bounded grace period. Worker failure leaves
+completed checkpoints available for repair/retry.
+
+Status: implemented; focused small-data acceptance passed. No commit. No server,
+real-genome speed or real-genome memory benchmark has been performed.
+
+Tests use real spawn processes and tiny references. Covered serial/parallel CSV
+byte equality, deliberately out-of-order completion with original output order,
+per-stage limits and transient CLI flags, shared publication and cross-run reuse,
+unchanged scientific keys when changing worker counts, S04 and S05 interruption/
+resume, repair without re-extraction, worker exceptions, abrupt process exit,
+child-process cleanup, invalid options and fixed/compact worker display.
+Fourteen dedicated tests cover this execution contract. A final separate case
+also confirmed that a partial shared checkpoint produced sequentially is reused
+without re-scanning that chromosome when resuming with parallel workers.
+An initial focused regression ran 85 tests successfully. A later extended run
+exposed a Windows path-form race: ntpath.realpath can retain the internal extended
+prefix only on a concurrently-created target and trigger a false confinement
+failure. Windows workers now consistently use the extended form internally;
+public paths remain relative and path_utils confinement checks are unchanged.
+After that fix, the worker matrix plus repeated S04/S05 interruption cases passed
+(13 test executions). Another 25-test focused run passed, including abrupt worker
+exit/recovery, invalid CLI values, display, configuration and package entry points.
+Legacy M4 tests explicitly select one worker so their parent-process mocks remain
+meaningful; separate spawn tests establish parallel equivalence. The extended
+75-test run was not repeated wholesale after this targeted fix (one existing
+Windows link-privilege test was skipped in that run).
+Existing owner edits to the reference transfer source and requirements file are
+outside this implementation and are preserved.
+
 ## M4 grouped progress refinement (2026-12-10)
 
 Owner requested the S02-style low-noise display for S04/S05: cache preflight

@@ -44,6 +44,19 @@ class D3UConsole:
                              batch["sub_done"], batch["sub_total"], unit, status)]
             if batch["detail"] and not final:
                 rows[1] += " | " + batch["detail"]
+            if batch.get("workers"):
+                rows = rows[:1]
+                cursor_space = max(1, (shutil.get_terminal_size().lines - 7) // 2)
+                visible = batch["workers"][:cursor_space] if sys.stdout.isatty() else batch["workers"]
+                for worker in visible:
+                    state = worker["status"].upper()
+                    rows.append("Worker %d — %s | %s%s" % (worker["slot"], worker["chromosome"], state,
+                                (" | PID %d" % worker["pid"]) if worker.get("pid") else ""))
+                    rows.append(self.bar("  " + sub_label, worker["sub_done"], batch["sub_total"], unit,
+                                         state if state in ("COMPLETED", "FAILED", "INTERRUPTED") else "")
+                                + (" | " + worker["detail"] if worker["detail"] else ""))
+                if len(visible) < len(batch["workers"]):
+                    rows.append("%d additional workers active; details in events.jsonl" % (len(batch["workers"]) - len(visible)))
         cursor = sys.stdout.isatty() and ui.color_enabled(sys.stdout)
         if cursor:
             width = max(1, shutil.get_terminal_size().columns - 1)
@@ -69,7 +82,8 @@ class D3UConsole:
             return False
         action, stage = event["action"], event["stage_id"]
         hidden = {"PROGRESS", "CACHE_HIT", "CACHE_MISS", "CACHE_SAVE",
-                  "UNIT_START", "UNIT_DONE", "UNIT_SKIP", "D3U_UPDATE"}
+                  "UNIT_START", "UNIT_DONE", "UNIT_SKIP", "D3U_UPDATE", "WORKER_MAP_REGISTERED",
+                  "WORKER_FAILED", "WORKER_INTERRUPTED", "WORKER_PLAN"}
         if action not in hidden | {"D3U_START", "D3U_PHASE", "D3U_END"}:
             self.close()
             return False  # Never hide corruption, lock waits, warnings or errors.
@@ -79,6 +93,10 @@ class D3UConsole:
                   "%d missing. Validation precedes reuse." %
                   (stage, candidates, batch["chromosomes"], batch["shared_candidates"],
                    batch["private_candidates"], batch["chromosomes"] - candidates), flush=True)
+            if batch.get("worker_plan"):
+                plan = batch["worker_plan"]
+                print("%s | CPU logical: %d; configured limit: %d; active workers: %d" %
+                      (stage, plan["cpu_count"], plan["configured_workers"], plan["active_workers"]), flush=True)
         changed = self.previous is not None and self.previous["d3u_batch"]["phase"] != batch["phase"]
         if changed:
             self.render({**self.previous, "batch_status": "completed"}, final=True)

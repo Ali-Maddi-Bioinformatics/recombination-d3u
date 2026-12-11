@@ -35,7 +35,7 @@ class D3UReportingTests(unittest.TestCase):
         def stages(config):
             result = reference_stages_for(config, path.parent)
             return result if reporting else [replace(stage, reporting=None) for stage in result]
-        runner = Runner(path, stages, on_event=events.append)
+        runner = Runner(path, stages, on_event=events.append, execution_overrides={"max_workers": 1})
         self.assertEqual(runner.run(), code, runner.state)
         return runner, events
 

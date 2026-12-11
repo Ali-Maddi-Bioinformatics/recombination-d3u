@@ -114,6 +114,7 @@ class Stage:
     shared: object = None
     content_units: bool = False
     reporting: object = None
+    executor: object = None
 
 
 def ordered(stages):
@@ -159,6 +160,14 @@ class Context:
         self.runner.progress(self.stage.id, reason, completed, total, unit, force)
 
     def unit(self, name, producer, validator, *, shared=None):
+        prepared = self.runner.prepared_units.pop((self.stage.id, self.signature, name), None)
+        if prepared is not None:
+            if name in self.units:
+                raise StageError("Checkpoint names must be unique within a stage.")
+            self.units.add(name)
+            paths, artifacts = prepared
+            self.artifacts.extend(artifacts)
+            return paths
         reporter = getattr(self.runner, "d3u_progress", None)
         reporting = reporter.unit(self, name) if reporter is not None and reporter.stage == self.stage.id else nullcontext()
         with reporting:
@@ -216,19 +225,23 @@ class Context:
 
 
 class Runner:
-    def __init__(self, config_path, stages, on_event=None, verify_inputs=False):
+    def __init__(self, config_path, stages, on_event=None, verify_inputs=False, execution_overrides=None):
         self.config_path = Path(config_path).resolve()
         self.root = self.config_path.parent
         self.stage_source = stages
         self.stages = [] if callable(stages) else ordered(stages)
         self.on_event = on_event or (lambda event: None)
         self.verify_inputs = verify_inputs
+        self.execution_overrides = execution_overrides or {}
+        self.prepared_units = {}
         self.hashes = {}
         self.progress_lifecycle = ProgressLifecycle(self.event)
         self.active_stage = None
         self.shared_recipes = {}
         self.stored = load_config(self.config_path)
         validate_config(self.stored, self.config_path)
+        from recombination.config.run_config import execution_settings
+        execution_settings(self.stored, self.execution_overrides)
         self.output_relative = self.stored["paths"]["output_dir"]
         from recombination.core.shared_cache import SharedCache
         self.cache = SharedCache(self.root.parent, checksum=self.checksum, strict=verify_inputs,
@@ -457,6 +470,7 @@ class Runner:
             self.stored = latest
             self.shared_recipes.clear()
             self.hashes.clear()
+            self.prepared_units.clear()
             self.cache.verified.clear()
             self.progress_lifecycle.reset()
             if callable(self.stage_source):
@@ -473,6 +487,8 @@ class Runner:
                         else "sha256 outputs and inputs",
                         "stages": [{"id": s.id, "title": s.title, "dependencies": list(s.dependencies),
                                     "method_version": s.version} for s in self.stages]}
+            from recombination.config.run_config import execution_settings
+            manifest["execution"] = execution_settings(self.stored, self.execution_overrides)
             atomic_json(self.path("run_manifest.json"), manifest)
             reused = []
             self.event(None, "pending", "PLAN", "Checking %d stages from the beginning." % len(self.stages))
@@ -547,7 +563,10 @@ class Runner:
         # Reporting is deliberately excluded from scientific recipe identity.
         with self.progress_lifecycle.scope():
             with stage.reporting(context, self.stored) if stage.reporting else nullcontext():
-                stage.handler(context, self.stored)
+                if stage.executor is not None:
+                    stage.executor(context, self.stored, stage.handler)
+                else:
+                    stage.handler(context, self.stored)
 
     def run_shared_stage(self, stage, reused):
         """Called under a stage lock; all published units must be shared references."""

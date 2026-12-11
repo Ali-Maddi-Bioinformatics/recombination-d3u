@@ -53,7 +53,7 @@ class SharedCacheTests(unittest.TestCase):
 
     def run_pipeline(self, path, strict=False):
         runner = Runner(path, lambda c: reference_stages_for(c, path.parent),
-                        on_event=self.events.append, verify_inputs=strict)
+                        on_event=self.events.append, verify_inputs=strict, execution_overrides={"max_workers": 1})
         code = runner.run()
         self.assertIn(code, (3, 130), runner.state)
         return runner

@@ -31,6 +31,14 @@ reuse still validates content. Each chromosome is published immediately, then
 a final aggregate pass verifies registered checkpoint groups under the same
 metadata/hash policy. Shared bundle validation is performed once per group;
 duplicate full CSV hashing is not introduced for display purposes.
+
+S04/S05 worker limits are execution-only configuration; changing them does not
+invalidate scientific results. Spawn workers commit independent chromosome units
+under the same existing cache/blob locks or private completion receipts. They do
+not write the run state or event log. The parent verifies durable unit metadata,
+then binds artifacts in original chromosome order. Only small metadata crosses
+process boundaries. Completed units remain reusable across worker-count changes,
+interruption and worker failure. Complete shared-stage hits do not spawn workers.
 Default reference chromosome units can also be
 reused when a run requests a custom chromosome subset; the subset's aggregate
 and prepared directory remain private. A private copy is used for files exposed

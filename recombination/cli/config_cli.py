@@ -111,6 +111,9 @@ def main(argv=None):
     run.add_argument("run_id", help="Existing run ID inside the configured workspace.")
     run.add_argument("--verify-inputs", action="store_true",
                      help="Rehash local inputs and shared-cache objects instead of trusting unchanged metadata.")
+    run.add_argument("--workers", type=int, help="Run-only S04/S05 worker ceiling; 1 selects sequential execution.")
+    run.add_argument("--s04-workers", type=int, help="Run-only S04 worker limit (within --workers/config ceiling).")
+    run.add_argument("--s05-workers", type=int, help="Run-only S05 worker limit (within --workers/config ceiling).")
     cache = commands.add_parser("cache", help="Inspect the workspace shared cache without modifying artifacts.")
     cache.add_argument("action", choices=("status",))
     args = parser.parse_args(argv)
@@ -235,7 +238,9 @@ def main(argv=None):
 
             try:
                 return Runner(path, lambda c: reference_stages_for(c, path.parent), on_event=show,
-                              verify_inputs=args.verify_inputs).run()
+                              verify_inputs=args.verify_inputs, execution_overrides={
+                                  "max_workers": args.workers, "S04": args.s04_workers,
+                                  "S05": args.s05_workers}).run()
             except KeyboardInterrupt:
                 ui.warning("Pipeline interrupted. Saved settings and validated checkpoints are retained; rerun the same command.")
                 return 130

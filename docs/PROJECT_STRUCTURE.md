@@ -25,6 +25,8 @@ recombination/                  # Importable application package
     progress_lifecycle.py        # Final activity updates, failure and cancellation
     chromosome_progress.py      # Aggregate reporting around durable checkpoints
     d3u_progress.py             # M4 preflight, progress counters and final verification
+    d3u_execution.py            # Per-stage worker planning and ordered result binding
+    worker_pool.py             # Bounded spawn workers and cancellation cleanup
     shared_cache.py              # Workspace objects, bundles and writer locks
     artifact_refs.py             # Controlled local/cache reference resolver
   reference/                    # Genome/reference acquisition and preparation
@@ -36,6 +38,7 @@ recombination/                  # Importable application package
     cache_policy.py              # Versioned eligibility and source identities
   analysis/                     # D3U adapters and standalone CENP-B analysis
     d3u_pipeline.py              # S04/S05 legacy-compatible D3U adapters
+    d3u_workers.py               # Isolated chromosome jobs, no nested workers
     cenp_b_analysis.py
     cenp_b_plots.py
   legacy/                       # Preserved pre-pipeline analysis implementation

@@ -25,7 +25,8 @@ class D3UTests(unittest.TestCase):
 
     def run_pipeline(self, path, code=3):
         events = []
-        runner = Runner(path, lambda c: reference_stages_for(c, path.parent), on_event=events.append)
+        runner = Runner(path, lambda c: reference_stages_for(c, path.parent), on_event=events.append,
+                        execution_overrides={"max_workers": 1})
         self.assertEqual(runner.run(), code, runner.state)
         return runner, events
 

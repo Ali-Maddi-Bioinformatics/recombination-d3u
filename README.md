@@ -51,6 +51,8 @@ migration.
 | `recombination/core/pipeline_runner.py` | Dependency traversal, durable state, checked artifacts, unit checkpoints, exclusive writer lock and structured events. | Standard-library stage adapter API |
 | `recombination/core/progress_lifecycle.py` | Keeps the latest progress measurement and finalizes each activity before subsequent work. | Successful, failed, blocked and interrupted progress |
 | `recombination/analysis/d3u_pipeline.py` | Legacy-compatible D3U extraction, checkpointed maps and export index; colony calls remain commented. | S04-S05 |
+| `recombination/analysis/d3u_workers.py` | Spawn-safe chromosome jobs using the unchanged D3U kernels and atomic checkpoints. | S04/S05 workers |
+| `recombination/core/worker_pool.py` | Bounded worker slots, parent-only event display, cooperative stop and process cleanup. | Shared execution infrastructure |
 | `recombination/core/pipeline_stages.py` | S00-S11 graph and configuration/reference adapters; later scientific handlers are explicitly blocked. | `python main.py run <run-id>` |
 | `recombination/reference/reference_preparation.py` | S01-S03 acquisition, chromosome preparation, annotation compatibility and durable configuration updates. | Stage adapters |
 | `recombination/reference/reference_io.py` | Resumable HTTP, streaming FASTA/gzip/ZIP and reference annotation parsers. | Standard-library helpers |
@@ -596,10 +598,11 @@ choices remain for later milestones; the preserved legacy colony code is unchang
 
 `python main.py run <run-id>` now processes S04 and S05 after reference preparation.
 S04 depends on prepared sequences (S02), so annotation-only changes do not rescan
-DNA. It reads one chromosome into memory at a time and uses the legacy independent,
-case-insensitive, non-overlapping regex search for each selected motif. It does
-not implement chunked matching or parallel scans. Each chromosome has a durable,
-content-keyed checkpoint; an interrupted chromosome restarts while valid completed
+DNA. Each worker reads one chromosome into memory and uses the legacy independent,
+case-insensitive, non-overlapping regex search for each selected motif. Motifs
+within a chromosome remain sequential; chromosomes can run in parallel as described
+below. Chunked matching is not implemented. Each chromosome has a durable,
+content-keyed checkpoint; unfinished chromosomes restart while valid completed
 chromosomes are reused. Unknown scan progress reports match counts/activity,
 not an invented scanned-base percentage. Reading and completed-unit totals are measured.
 
@@ -653,12 +656,69 @@ invalidate extraction. Damaged derived maps are rebuilt from S04 without a FASTA
 rescan. New BH statistics excluding colony tests belong to M6, not this milestone.
 
 ```bash
-python -m unittest tests.test_d3u_pipeline tests.test_d3u_progress -v
+python -m unittest tests.test_d3u_pipeline tests.test_d3u_progress tests.test_parallel_execution -v
 ```
 
 M4 acceptance uses only tiny fixtures, including an actual legacy-process oracle;
-no full-genome D3U acceptance run is implied. The temporary hs1 local-transfer
-override remains active until the owner requests its restoration.
+no full-genome D3U acceptance run is implied. Multiprocessing leaves the existing
+hs1 network/local transfer toggle unchanged; it uses the owner's current source choice.
+
+### Configurable chromosome workers (S04/S05)
+
+S04 and the per-chromosome part of S05 default to two workers; S03 remains
+sequential. The stage graph still runs in order. Workers do not create nested
+worker pools. S05 integrated tables remain sequential and preserve configured
+chromosome order regardless of completion order. There is no RAM limit or RAM
+admission control; the owner chooses concurrency for the host's available memory.
+
+New inputs include this optional execution block (older inputs without it also
+default to two workers):
+
+```json
+"execution": {
+  "max_workers": 2,
+  "stage_workers": {}
+}
+```
+
+For example, set `max_workers` to 4 and `stage_workers` to `{"S04": 4, "S05": 2}`
+for different stage limits. `1` selects the original in-process sequential path.
+Actual concurrency is capped by the global ceiling, stage limit, available logical
+CPUs/CPU affinity and number of selected chromosomes. Only S04/S05 overrides are
+currently accepted. Scheduling settings do not enter scientific cache signatures.
+
+Run-only CLI overrides leave `input.json` unchanged:
+
+```bash
+python main.py run <run-id> --workers 1
+python main.py run <run-id> --workers 4 --s04-workers 4 --s05-workers 2
+```
+
+The saved execution block applies again on launches without these flags. Runtime
+options are recorded in `output/run_manifest.json`; `WORKER_PLAN` and worker PID
+fields in `events.jsonl` support host-side memory monitoring. Completed whole-stage
+cache hits bypass worker startup entirely.
+
+Workers read files themselves and return only small artifact metadata, not DNA
+strings or DataFrames. Each commits its own validated chromosome checkpoint using
+the existing private receipts or shared-cache locks. Only the parent writes the
+run state, event log, final ordered indexes and console. The parent checks the
+published receipts before accepting a result. The original handler then binds
+these already validated units in configured order without repeating extraction
+or CSV format validation. Scientific kernels, coordinates and unit keys are unchanged.
+
+During parallel work, one overall bar appears above fixed two-line blocks for
+each worker: chromosome/status, then motif or registered-map progress with current
+activity. Compact terminals show only the number of blocks that fit; all workers
+remain recorded in the event log. Redirected output is throttled. CPU limits and
+the initial worker count are displayed before the bars.
+
+Ctrl+C stops new dispatches, requests cooperative cancellation and collects
+already completed results. After a bounded grace period, remaining workers are
+terminated and joined. Published checkpoints survive interruption or a worker
+failure; unfinished/unpublished work may restart. Resume uses the same `run`
+command. Tiny jobs may be slower with multiple workers because spawning and
+coordination have overhead; full-genome performance is not established by tests.
 
 ```bash
 python -m unittest tests.test_reference_preparation tests.test_pipeline_runner tests.test_genome_inputs tests.test_console_ui tests.test_run_config tests.test_setup_form tests.test_run_workspace -v

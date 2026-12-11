@@ -42,11 +42,39 @@ class D3UProgress:
         self.checked, self.file_done, self.file_total = 0, 0, 0
         self.counts = {key: 0 for key in ("CACHE_HIT", "CACHE_MISS", "CACHE_SAVE",
                                          "UNIT_SKIP", "UNIT_START", "UNIT_DONE")}
+        self.workers, self.finished_names = {}, set()
+        from recombination.core.d3u_execution import worker_plan
+        self.worker_plan = worker_plan(context, config, len(self.records))
+        if self.worker_plan["active_workers"] > 1:
+            self.prepare_workers(self.worker_plan["active_workers"])
 
     def emit(self, action="D3U_UPDATE", **extra):
         self.runner.event(self.stage, "running", action, "Grouped D3U progress", **extra)
 
     def observe(self, action, reason, extra):
+        slot = extra.get("worker_id")
+        if slot in self.workers:
+            worker = self.workers[slot]
+            if action in self.counts:
+                self.counts[action] += 1
+            if action == "PROGRESS":
+                if reason.startswith("Scanning "):
+                    worker["detail"] = reason.split(" for ", 1)[1].split(" ", 1)[0] + ": %s matches" % format(extra.get("completed") or 0, ",")
+                    if extra.get("progress_status") == "completed":
+                        worker["patterns"].add(reason)
+                        worker["sub_done"] = len(worker["patterns"])
+                elif reason.startswith("Reading prepared"):
+                    worker["detail"] = "Reading sequence"
+                else:
+                    worker["detail"] = reason
+            elif action == "WORKER_MAP_REGISTERED":
+                worker["saved_maps"].add(reason)
+                worker["sub_done"] = len(worker["saved_maps"])
+                worker["detail"] = "Registering validated maps"
+            elif action in ("WORKER_FAILED", "WORKER_INTERRUPTED"):
+                worker["status"] = "failed" if action == "WORKER_FAILED" else "interrupted"
+                worker["detail"] = reason
+            return self.snapshot()
         if self.kind and action in self.counts:
             self.counts[action] += 1
         if self.phase != "integrity" and action == "PROGRESS" and self.current:
@@ -78,7 +106,43 @@ class D3UProgress:
                 "current": self.current, "sub_done": self.sub_done, "sub_total": sub_total,
                 "detail": self.detail, "file_done": self.file_done, "file_total": self.file_total,
                 "shared_candidates": self.shared_candidates, "private_candidates": self.private_candidates,
-                "chromosomes": len(self.records), **self.counts}
+                "chromosomes": len(self.records), **self.counts,
+                "worker_plan": self.worker_plan,
+                "workers": [{key: value for key, value in worker.items() if key not in ("patterns", "saved_maps")}
+                            for _, worker in sorted(self.workers.items())]}
+
+    def prepare_workers(self, count):
+        for slot in range(1, count + 1):
+            self.workers[slot] = {"slot": slot, "chromosome": "Waiting", "pid": None,
+                                  "status": "idle", "sub_done": 0, "detail": "",
+                                  "patterns": set(), "saved_maps": set()}
+
+    def start_worker(self, slot, job, pid):
+        self.workers[slot].update(chromosome=job["record"]["chromosome"], pid=pid,
+                                  status="running", sub_done=0, detail="Checking checkpoint / preparing",
+                                  patterns=set(), saved_maps=set())
+        self.emit()
+
+    def finish_worker(self, slot, job, artifacts):
+        if job["name"] in self.finished_names:
+            raise StageError("A chromosome worker result was registered twice.")
+        self.finished_names.add(job["name"])
+        self.groups.append((job["name"], artifacts))
+        self.done += 1
+        self.workers[slot].update(status="completed", sub_done=len(self.motifs) if self.stage == "S04" else self.map_total,
+                                  detail="Checkpoint validated and saved/reused")
+        self.emit()
+
+    def stop_workers(self):
+        for worker in self.workers.values():
+            if worker["status"] == "running":
+                worker.update(status="stopping", detail="Stopping; published checkpoints are retained")
+        self.emit()
+
+    def close_workers(self, status):
+        for worker in self.workers.values():
+            if worker["status"] in ("running", "stopping"):
+                worker["status"] = "interrupted" if status == "interrupted" else "failed"
 
     @contextmanager
     def unit(self, context, name):
@@ -102,6 +166,7 @@ class D3UProgress:
         yield
         artifacts = context.artifacts[before:]
         self.groups.append((name, artifacts))
+        self.finished_names.add(name)
         if kind == "integrated":
             self.integrated_done += 1
         else:
@@ -170,6 +235,7 @@ def report_d3u(context, config):
         raise
     finally:
         try:
+            progress.close_workers(status)
             progress.emit("D3U_END", batch_status=status)
         finally:
             runner.d3u_progress = None
