@@ -4,6 +4,53 @@ For current functionality, inputs, outputs, and usage, see [README.md](../README
 For source locations, package imports and executable commands, see
 [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 
+## M5 preservation agreement and owner manual acceptance (2026-12-11)
+
+The owner approved the M5 inventory and preservation policy. Continue on
+`pro_feature_app_develop`; creation of separate D3U/colony branches is cancelled.
+This supersedes all earlier branch-split proposals in this document. Preserve
+colony code, including migrated definitions, imports, assignments and calls,
+by commenting rather than deleting it. Reintroduction for a later manuscript
+will take place on the same development line, with compatibility validation.
+
+Preserved source inventory: `recombination/legacy/colonies.py` contains colony
+assignment and legacy exports; `statistics_analysis.py` and `circos_plot.py`
+in that package still have active colony dependencies; `driver.py` preserves
+the old entry path. S04/S05 in `recombination/analysis/d3u_pipeline.py` already
+comment colony/distance fields and calls. The old statistics loader requires
+colony columns; binning, summaries and peak generation include colony results.
+Circos still computes colony data despite its colony drawing tracks being
+commented. These dependencies must be commented when integrating S06-S08;
+preserve the existing D3U mathematics and coordinates. Exclude Colony records
+before BH correction and report any changed D3U global q-values/significance.
+CENP-B remains a separate analysis, without a colony-computation dependency.
+
+Local historical evidence includes colony CSVs and a pickle under
+`input/Dataset_000/Results/`, colony-count tables and `Results_2.zip` under
+`input/Dataset_2/`, and count tables with `Results_1.zip` under
+`input/OldResult_Dataset_2_v1/`. Presence is an inventory, not proof that these
+are the complete hs1 comparison baseline. The owner has moved the previous
+hs1 results outside `input`; they are currently unavailable. Full new-versus-old
+hs1 scientific comparison is explicitly deferred to final acceptance when
+those results become available. Do not regenerate or move them now. Ignored
+scientific data require preservation independently of Git source history.
+
+Owner-reported real-data test: started with a completely cleared workspace,
+downloaded the full human hs1 genome through the real network source (not the
+temporary local transfer), completed the available pipeline and populated the
+cache. Repeating the same run, running a newly initialized run, and repeating
+that new run reused cached data without repeated downloads or calculations.
+Cache size stayed unchanged after the first population; execution became faster
+and console progress matched expectations. This is accepted owner-observed
+normal-path network/preparation and same-run/cross-run cache evidence; it was
+not independently rerun by the agent. "Completed" here means the implemented
+S00-S05 boundary, not the unimplemented S06-S11 deliverables. Manual interruption
+recovery and numerical equivalence with archived hs1 results are not established
+by this scenario; synthetic recovery/legacy-oracle evidence remains separate.
+
+M5 preservation/branch policy is agreed. S06 details are under discussion;
+no S06 implementation, branch operation or commit is authorized by this entry.
+
 ## Worker settings in initial setup (2026-12-11)
 
 The owner requested worker selection during initial and interactive setup.
@@ -250,8 +297,8 @@ this roadmap as decisions are approved and work is completed.
 The immediate manuscript requires D3U analysis without colony code or colony
 results in its final release. Preserve the existing colony implementation and
 existing scientific outputs for later research. Shared pipeline work comes
-first; separation into D3U and colony development follows at an explicit
-milestone. CENP-B is a separate analysis whose inclusion in the manuscript
+first; colony functionality is disabled through preserved commented code on
+the same development branch, as agreed in M5. CENP-B is a separate analysis whose inclusion in the manuscript
 pipeline must be decided, rather than automatically required.
 
 ### Current implementation versus target behavior
@@ -265,8 +312,7 @@ pipeline must be decided, rather than automatically required.
   coupled. D3U extraction and its consumers must become independent of colony
   fields before the manuscript branch removes colony functionality.
 - Shared development continues on `pro_feature_app_develop`, as confirmed by
-  the owner. Discuss branch names and integration strategy only at the D3U/
-  colony separation milestone. References to "main" below mean the eventual
+  the owner. The M5 decision cancels the proposed D3U/colony branch split. References to "main" below mean the eventual
   integration branch. This plan does not authorize branch creation, checkout,
   or merge; those operations require agreement at the relevant milestone.
 
@@ -345,38 +391,23 @@ provider-checksum comparison, large FASTA preparation and actual network
 interruption/resume remain unverified. M3 implementation is ready for review,
 but its full-data acceptance step is pending renewed execution permission.
 
-### Branch strategy and preservation of colony work
+### Same-branch preservation of colony work (supersedes the branch-split proposal)
 
-1. Continue common infrastructure work on the agreed current development line.
-   Move shared configuration, input handling, stage execution, and D3U data
-   contracts outside colony-specific modules. Keep colony algorithms intact
-   during this preparation; isolate colony-only tables, plots, and statistics.
-2. Before removal, record a preserved source revision and an inventory of
-   existing colony data. At the separation milestone, create the proposed
-   `codex/d3u-analysis` and `codex/colony-analysis` branches from the same reviewed
-   common revision. Approve branch operations separately at that milestone.
-3. On the D3U branch, disable colony-specific implementation, imports, fields,
-   calculations, statistics, and publication outputs. Merely hiding colony
-   results is insufficient for the intended final manuscript code. Preserve
-   historical output files outside the manuscript export.
-4. On the colony branch, retain the colony implementation in dedicated modules
-   that consume the shared D3U occurrence contract. Avoid parallel edits to the
-   same configuration, runner, and D3U extraction code wherever possible.
-5. After D3U work enters the integration branch, bring that updated base into
-   the colony branch and explicitly reintroduce the preserved colony feature
-   as additive commits using the new shared interfaces. Validate and merge
-   those feature commits when colony research resumes. An unchanged old branch
-   is not sufficient: Git can retain a deletion made on the D3U side, so a later
-   merge does not automatically restore the preserved code. This approach
-   reduces conflict scope but cannot guarantee a conflict-free merge.
+Continue development on `pro_feature_app_develop`. Do not create separate D3U
+and colony branches. Preserve the legacy source and comment colony-specific
+imports, fields, calculations, statistics and drawing calls in the integrated
+D3U path, rather than deleting them. Retain the eight-column D3U contract and
+keep historical colony outputs separate from current manuscript deliverables.
+Future colony reintroduction will use this development line and must be checked
+against the then-current shared interfaces; uncommenting alone is not evidence
+of compatibility. See the M5 agreement above for the source/data inventory.
 
 Git preserves source history, not ignored scientific datasets. `workspace/`
-and historical `input/` and `output/` folders are excluded from Git. Preserve existing colony artifacts with their
-input identity, parameters, coordinate conventions, and producing revision;
-do not delete or relocate them as part of branch separation without an agreed
-data migration. Reuse is valid only when their scientific inputs and method
-remain compatible. Preservation cannot make old results valid after a method
-change. No real-genome regeneration is planned during the infrastructure work.
+and historical `input/` and `output/` folders are excluded from Git. Preserve
+scientific artifacts with their input identity, parameters, coordinate
+conventions and producing revision. The owner has relocated the old hs1 results;
+new-versus-old comparison is deferred to final acceptance. No data migration,
+regeneration, branch operation or merge is authorized by this preservation plan.
 
 ### One persisted input contract for CLI and a future web form
 
@@ -454,8 +485,8 @@ reported explicitly.
 | S09 | Optionally scan CENP-B and summarize its relation to acen | Separate occurrence and summary tables, dependent on reference inputs rather than D3U extraction |
 | S10 | Optionally render CENP-B plots | Saved S09 tables and compatible cytobands; redraw without rescanning |
 | S11 | Validate final deliverables, prepare publication exports, and report run status | Explicit export schema and provenance; exclude colony artifacts from manuscript deliverables |
-| C01 (future colony branch) | Assign colonies to individual and paired D3U occurrences | Shared D3U contract plus approved colony definition |
-| C02 (future colony branch) | Produce colony summaries, bins, tests, and plots | Colony artifacts in a dedicated output namespace and explicitly defined testing families |
+| C01 (future colony feature on the same development line) | Assign colonies to individual and paired D3U occurrences | Shared D3U contract plus approved colony definition |
+| C02 (future colony feature on the same development line) | Produce colony summaries, bins, tests, and plots | Colony artifacts in a dedicated output namespace and explicitly defined testing families |
 
 S07 and S08 are separate consumers of prepared data; plotting failure must not
 invalidate successful statistical results. S09/S10 are an independent optional
@@ -511,7 +542,7 @@ counts, and worker limits. A skipped stage should explain why it was skipped.
 M1/M2 are accepted. M3 is implemented; small-data checks pass and full-data
 acceptance remains pending as recorded above;
 M4 is implemented with focused small-data checks under the contract above;
-M5 onward remain pending. The later owner decision requires colony code to be
+M5 preservation and same-branch policy are agreed; S06 onward remain pending. The later owner decision requires colony code to be
 commented and preserved, superseding removal wording in the original draft.
 Each milestone is reviewed and approved separately; commits and branch
 operations are not implied by implementation approval.
@@ -593,9 +624,9 @@ the interactive save; standalone validation still reports its final notes.
 |---|---|---|
 | M1 | Input schema/format, template and wizard behavior, stable run layout, configuration/path validation | Both setup routes produce the same validated file; reload preserves run paths; incomplete templates cannot start analysis |
 | M2 (implemented; review pending) | Shared runner, dependency graph, states, event reporting, integrity policy, safe writes, interrupted-run recovery | Synthetic DAGs demonstrate reuse, missing/corrupt output detection, targeted invalidation, checkpoint recovery and OS writer locking |
-| M3 (implemented; acceptance in progress) | Reference acquisition and FASTA preparation (S01-S03), Python replacement, manual-input handling | Small FASTA fixtures and loopback HTTP validate preparation/recovery; final authorised full-reference download follows successful synthetic checks |
-| M4 (implemented; owner review pending) | Integrate legacy-compatible D3U S04-S05; preserve coordinates/counts and comment migrated colony code | Nine small-data M4 tests, actual-legacy oracle, checkpoints, cache parity and targeted repair; no real-genome scan |
-| M5 | Preserve source/data evidence and discuss/create the two analysis branches; keep colony code commented in the D3U path | D3U modules run without active colony imports/fields; preserved colony source and data inventory remain available |
+| M3 (implemented; owner normal-path acceptance reported) | Reference acquisition and FASTA preparation (S01-S03), Python replacement, manual-input handling | Owner reports full hs1 network acquisition from a clean workspace and same-run/cross-run reuse; synthetic recovery evidence remains separate |
+| M4 (implemented; owner normal-path acceptance reported; final scientific comparison deferred) | Integrate legacy-compatible D3U S04-S05; preserve coordinates/counts and comment migrated colony code | Small-data legacy-oracle/recovery checks plus owner-reported full hs1 S00-S05 and cache reuse; old hs1 results are relocated and currently unavailable |
+| M5 (preservation policy agreed) | Preserve source/data evidence on the current branch; no branch split; comment colony dependencies during downstream integration | Source/data inventory reviewed; old hs1 baseline relocated by owner; final scientific comparison deferred |
 | M6 | Shared binning and D3U statistics (S06-S07); agree BH family, local background, chromosome policy, and annotation definitions | Synthetic boundary, zero-bin, short-final-bin, peak, and FDR checks match approved rules |
 | M7 | D3U visualization (S08) and separate plot invalidation | Counts agree with shared bins; visual review; plot-only changes reuse extraction and statistics |
 | M8 | Decide CENP-B scope and integrate its optional scan/plot stages (S09-S10) | Disabled branch is explicit; saved-CSV redraw and independent invalidation verified |
