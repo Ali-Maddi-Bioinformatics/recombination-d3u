@@ -76,6 +76,7 @@ class PreparationTests(unittest.TestCase):
         self.config, self.path = rc.new_template(self.workspace)
         self.root = self.path.parent
         self.config["chromosomes"] = ["chr1", "chr2", "chrM"]
+        self.config["outputs"]["dpi"] = 72  # Tiny images for reference/CLI regression.
         self.config["reference"].update({"source": {"kind": "fasta", "location": "input/genome/test.fa"},
                                          "chromosome_sizes": {"kind": "calculate", "location": None},
                                          "cytobands": {"kind": "local", "location": "input/bands.tsv"}})
@@ -123,7 +124,7 @@ class PreparationTests(unittest.TestCase):
         _, state = self.run_pipeline()
         self.assert_prepared(state)
         self.assertEqual(self.path.read_bytes(), before)
-        self.assertEqual(state["summary"]["reused"], 8)
+        self.assertEqual(state["summary"]["reused"], 9)
         for path in (self.root / "output").rglob("*.json"):
             self.assertNotIn(str(self.workspace), path.read_text(encoding="utf-8"))
 
@@ -339,22 +340,26 @@ class PreparationTests(unittest.TestCase):
         self.assertEqual(sum(map(len, bases)), BLOCK * 2 + 3)
         self.assertLessEqual(max(map(len, bases)), BLOCK)
 
-    def test_cli_dynamic_progress_and_s07_boundary(self):
+    def test_cli_dynamic_progress_and_s08_boundary(self):
         with patch.object(config_cli, "PROJECT_ROOT", self.workspace), redirect_stdout(io.StringIO()) as console:
             code = config_cli.main(["--workspace", ".", "run", self.config["run"]["id"]])
         self.assertEqual(code, 3)
         self.assertIn("Prepared selected chromosomes", console.getvalue())
         self.assertIn("3 / 3 chromosomes", console.getvalue())
         self.assertIn("Binned D3U chromosomes", console.getvalue())
-        self.assertIn("S08 Circos integration is pending", console.getvalue())
+        self.assertIn("Completed Circos figures", console.getvalue())
+        self.assertIn("S09 | BLOCKED", console.getvalue())
         self.assertNotIn(str(self.workspace), console.getvalue())
 
     def test_demo_can_be_created_and_run_without_network(self):
         from recombination.reference.reference_demo import create_demo
         with patch("recombination.reference.reference_preparation.download") as transfer:
             config, path = create_demo(self.workspace)
+            config["outputs"]["dpi"] = 72
+            atomic_json(path, config)
             runner = Runner(path, lambda c: reference_stages_for(c, path.parent))
-            self.assertEqual(runner.run(), 3)
+            self.assertEqual(runner.run(), 3, {key: value.get("reason") for key, value in runner.state["stages"].items()
+                                             if value.get("state") == "failed"})
         transfer.assert_not_called()
         self.assertIn("synthetic", config["run"]["title"])
         for stage in ("S00", "S01", "S02", "S03"):

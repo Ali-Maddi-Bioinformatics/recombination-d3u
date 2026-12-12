@@ -446,7 +446,7 @@ D3U bin counts. S07 computes legacy-compatible Poisson statistics and regional
 annotations. Later scientific stages remain
 explicitly `blocked`, and unrequested branches are `disabled`. Reference stages
 themselves do not execute scientific searches; the run command now proceeds to
-the requested D3U stages. CENP-B and plotting are not yet integrated.
+the requested D3U stages. S08 renders Circos figures; CENP-B integration remains pending.
 
 Execution metadata lives inside this run's chosen output folder:
 
@@ -496,8 +496,8 @@ different output path is selected. Avoid editing inputs during execution.
 Runner exit statuses: `0` all requested stages completed/reused, `1` stage
 failure, `2` invalid configuration or execution precondition (including a busy
 run), `3` pending prerequisites or unimplemented handlers, `130` interruption.
-With S07 integrated, the default run completes S00-S07 and returns `3` at the
-pending S08 Circos boundary. Its next invocation can reuse all eight stages. CENP-B and final
+With S08 integrated, the default run completes S00-S08 and returns `3` at the
+pending optional CENP-B boundary. Its next invocation can reuse all nine stages. CENP-B and final
 export integration also remain pending; exit `3` does not itself mean failure.
 Existing setup/validation flags keep
 their earlier behavior; `--run` does not launch the stage runner.
@@ -702,9 +702,9 @@ Changing only worker counts, significance/background settings, or figure setting
 does not invalidate bins. Changing bin width rebuilds bins without rescanning
 FASTA. Missing integrated tables are reconstructed from chromosome checkpoints.
 
-No statistical tests or BH correction run in S06; S07 performs them. Circos
-still has its legacy boundary/final-bin discrepancies; aligning it with S06 is
-reserved for S08. Full archived hs1 equivalence is deferred until the owner's
+No statistical tests or BH correction run in S06; S07 performs them. S08 now
+uses S06 values to resolve the legacy Circos boundary/final-bin discrepancies.
+Full archived hs1 equivalence is deferred until the owner's
 relocated results become available. S06 validation currently uses tiny fixtures.
 
 ```bash
@@ -773,6 +773,75 @@ python -m unittest tests.test_d3u_statistics -v
 Acceptance uses tiny fixtures, old-function comparisons, cache/private parity,
 interruption/repair and targeted invalidation tests. Full archived hs1 parity
 remains deferred until the owner's relocated old outputs are available.
+
+### Circos density figures (S08)
+
+If S08 reports a missing Python module, use the same Python environment that
+runs the pipeline to check/install the pinned packages in
+`requirements-server.txt` (including matplotlib, pycirclize and Pillow).
+The runner reports safe module identifiers without exposing host paths. Missing
+`recombination.*` modules indicate incomplete project deployment rather than
+a third-party package to install. Fix the environment/deployment and rerun the
+same run; do not clear validated upstream checkpoints or the workspace cache.
+
+S08 consumes validated S06 paired bin tables and S03 prepared lengths/cytobands.
+It does not rescan DNA, recount events or modify statistics. Raw red-track
+heights are S06 `D3U_Density_Per_Mb`. Inclusive bin bounds are converted only for
+display to `[Bin_Start - 1, Bin_End)`; bar widths are actual `Bin_Length`, including
+the final short bin. Zero bins remain present. chrM is excluded. Thus boundary
+events and short-final-bin bars can differ from legacy Circos images while
+matching the already approved statistical table.
+
+Legacy appearance is retained: red raw-density track at radii 64-94, cytobands at
+97-100, two-degree sector spacing, chromosome labels and 40-Mb ticks. Each pair
+uses its own genome-wide `max(density) + 2` scale; bar heights across different
+pair panels do not imply a common numeric scale. Chromosomes use natural order.
+Display-only chromosome normalization prevents `chr1`/`chr01` mismatches from
+hiding cytobands. Colony computations/calls and inactive colony/enrichment tracks
+remain preserved/commented; the old legacy module is unchanged. No significance
+overlay or new statistical track is added.
+
+One individual figure per selected pair and a portrait A4 3x2 panel are written.
+With fewer than six pairs, unused panel cells stay blank. Nuclear chromosomes
+with zero counts still produce valid zero-density figures. No nuclear chromosomes
+produce no figures and an explicit empty index/message. The panel title uses
+the configured species/assembly. The configured PNG/JPG formats and DPI apply;
+defaults remain both formats at 600 DPI. Rendering uses Agg without `plt.show()`.
+
+`output/circos_figures.json` lists the requested individual and panel exports
+through relative or typed cache references. Stable basenames are
+`genome_density_<safe-pair>.png`/`.jpg` and `genome_density_total.png`/`.jpg`.
+An internal lossless PNG master supports panel assembly and JPEG conversion;
+PNG is not listed as a public deliverable when only JPG was requested. No
+genome-sized data copies are introduced. Panel assembly limits retained image
+resolution to panel display needs, and figures/images are closed promptly.
+
+Execution is sequential with individual-master, JPEG-export and panel checkpoints.
+Missing panels reuse completed individuals; interrupted work retains completed
+image units. Default eligible reference/bin/cytoband profiles at 600 DPI can share
+images, including default masters when export formats are customized. Custom
+resolution/data remain private. Recipes include source hashes, renderer code,
+Matplotlib/pycirclize/Pillow/NumPy/pandas/FreeType versions and font/style identity.
+Changing formats can reuse lossless masters; changing DPI only rebuilds images.
+S07 alpha/background settings do not invalidate raw-density figures. S04-S07
+scientific modules and cache policy fingerprints are unchanged.
+
+Progress reports completed individual figures above current sector/render activity,
+then panel/export activity and grouped integrity verification. A sector counter
+does not claim pixel rendering is complete; the image count advances only after
+the master is validated and published. Percentages are not invented for panel
+rendering. Tiny-fixture tests cover numeric alignment, actual rendering, formats,
+cache/private parity, interruption, repair and scoped invalidation. Numeric-stage
+regressions explicitly stop before S08 to avoid unnecessary publication-resolution
+rendering; S08 and CLI acceptance exercise the actual renderer at low DPI.
+
+```bash
+python -m unittest tests.test_d3u_circos tests.test_cache_screen_race -v
+```
+
+Synthetic individual/panel previews for visual inspection are under
+`output/S08_Plot_Preview/`; these are illustrative counts, not biological results.
+Real-data/publication-DPI visual acceptance remains a manual step.
 
 ### Configurable chromosome workers (S04/S05)
 

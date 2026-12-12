@@ -4,6 +4,113 @@ For current functionality, inputs, outputs, and usage, see [README.md](../README
 For source locations, package imports and executable commands, see
 [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 
+## Server dependency diagnostic follow-up (2026-12-12; owner approved for commit)
+
+The owner reported S08 failing with a generic ModuleNotFoundError on the server.
+The missing module cannot be identified from that old message alone. The runner
+now reports a validated module identifier without exception text or host paths,
+and distinguishes missing project modules from missing third-party dependencies.
+README troubleshooting points to the same runtime environment and the pinned
+requirements. Twenty-three synthetic runner tests passed, including missing
+dependency/internal-module cases and unsafe-name redaction. No server access,
+package installation or real-genome processing was performed by the agent.
+The owner subsequently installed the missing dependency on the server and
+reported that the error was resolved; the module name was not supplied.
+
+## S08 implementation status (owner approved for commit)
+
+Implemented `analysis/d3u_circos.py`, `analysis/circos_render.py` and
+`core/circos_progress.py`. The stage consumes S06 paired bins and S03 prepared
+reference artifacts, with display-only name/coordinate normalization. Density
+values are not recomputed. Red tracks, original radii/fonts/spacing/ticks and
+per-pair maximum+2 scales are retained. Individual figures and the A4 3x2 panel
+use requested formats/DPI and configuration-derived assembly titles. Fewer pairs
+leave blank cells; zero counts render normally, and no nuclear input produces
+an empty `output/circos_figures.json` plus a no-figure message.
+
+Lossless individual masters, JPEG derivatives and the panel have separate content
+checkpoints and per-artifact shared eligibility. Panel repair reuses individuals;
+format changes reuse masters, and DPI changes only rebuild figures. Relevant
+library/FreeType versions, font hashes and default styles enter image identity.
+Headless rendering closes images/figures, including exceptions before plotfig
+returns. The console reports individual completion above sector/render activity,
+then panel/export and grouped integrity tasks. S04-S07 scientific modules and
+legacy source remain unchanged. The default pipeline now completes S00-S08;
+optional CENP-B and final export integration remain pending.
+
+Seventeen dedicated small-fixture checks cover actual low-DPI rendering, exact
+S06 heights/edges/final widths, names/cytobands, legacy visual parameters, six
+individual figures and a panel, subset blank cells, requested formats/DPI,
+zero/empty inputs, shared/private parity, interruption/partial writes, repairs,
+renderer cleanup and targeted invalidation. Synthetic two-chromosome individual
+and six-panel previews were generated at 100 DPI under
+`output/S08_Plot_Preview/` and visually inspected. These are illustrative counts,
+not genome-derived results. The owner subsequently reported successful manual
+S08 acceptance: individual figures and the six-cell panel matched expectations
+after installing the missing server dependency. No particular test DPI or
+archived-results comparison is inferred from this report.
+Numeric-stage regression helpers explicitly disable S08 rendering; S08 and CLI
+tests use the actual renderer at low resolution, avoiding unnecessary 600-DPI
+image generation in unrelated unit tests.
+
+The 101-test numeric/infrastructure regression run passed. Focused actual CLI,
+reference preparation and multiprocessing integration checks also passed after
+the screening-hint fix described below.
+
+Default-worker demo acceptance exposed a repeatable Windows sharing violation
+when parallel S05 writers updated the same optional cache-screening hint. A
+limited `SharedCache._save_screen` change treats Windows errors 5/32/33 on that
+hint as best effort, after actual hash verification/known validated publication.
+Losing the hint forces a later rehash; authoritative writes and other errors
+still fail. Two focused tests prove hash checks are retained, corruption is
+rejected and unrelated errors propagate. The demo and parallel shared-publication
+tests then passed. This is an infrastructure fix, not a scientific/cache-key
+change. No real genome processing or new branch was performed by the agent.
+The owner approved all S08 code, infrastructure fixes, diagnostics, tests and
+documentation for commit on 2026-12-12. Full archived hs1 parity remains deferred.
+
+## Approved S08 contract (implementation authorized; commit requires owner approval)
+
+Render the selected S06 paired bin tables using S03 prepared lengths/cytobands;
+do not recount occurrences or change S04-S07 calculations. Use S06 counts and
+raw density directly, including zero bins. Correct the old Circos boundary and
+final-bin discrepancies: plot [Bin_Start-1, Bin_End) with actual Bin_Length,
+without modifying stored coordinates or statistics. Exclude chrM as before.
+
+Preserve the old red raw-density track, cytobands, fonts, radii, 2-degree sector
+spacing, 40-Mb ticks and per-pair global ymax=max(density)+2. Retain one individual
+image per selected pair and the portrait A4 3x2 panel; for fewer than six pairs,
+leave unused cells blank. Keep default pair order and natural chromosome order.
+Derive the assembly/species title from configuration instead of hard-coding hs1.
+Use requested PNG/JPG formats and DPI (default 600). Do not enable significance,
+colony, logarithmic or enrichment tracks. Comment migrated colony calculations
+and plotting calls and preserve the original legacy source.
+
+Run sequentially/headlessly, without plt.show(). Validate/save each individual
+image before proceeding; build the panel from completed individual artifacts.
+Close figures promptly. Keep an internal lossless PNG master for panel assembly
+and requested format exports; do not expose an unrequested format as a public
+deliverable. Cache/checkpoint each master, requested derivative and panel
+independently, with stable filenames. Eligible default artifacts can be shared;
+custom settings remain private where relevant. Include relevant renderer,
+library/font/style identity. Changing formats/DPI/style cannot invalidate S04-S07;
+changing S07 alpha/background settings cannot invalidate raw-density images.
+Repair a missing panel without redrawing completed individual figures.
+
+Show completed figures above current rendering activity, then panel/export and
+integrity tasks; percentages only for measurable work. Finalize success/failure/
+interruption accurately and retain completed image checkpoints. Nuclear input
+with zero counts still yields a zero-density figure; no nuclear chromosomes
+yield an explicit no-figure message and empty figure index, not fabricated plots.
+
+Validate on small fixtures only: plotted heights equal S06, exact bar bounds and
+short-final widths, cytoband/name alignment, selected pairs, empty/zero data,
+PNG/JPG/DPI, renderer cleanup, cache/private parity, interruption/resume,
+targeted invalidation and panel-only repair. Inspect generated tiny individual
+and six-cell panel images visually. Full real-data/manual figure acceptance
+remains separate. No commit, new branch or real-genome processing is authorized.
+The owner reported successful manual S07 acceptance before this phase.
+
 ## S07 implementation status (owner approved for commit)
 
 Implemented separate Poisson kernels, a statistics adapter and grouped reporting
@@ -694,8 +801,8 @@ M1/M2 are accepted. M3 is implemented; small-data checks pass and full-data
 acceptance remains pending as recorded above;
 M4 is implemented with focused small-data checks under the contract above;
 M5 preservation and same-branch policy are agreed; S06 is implemented and
-owner-approved, S07 is implemented and owner-approved, and S08 onward remain
-pending. The later owner decision requires colony code to be
+owner-approved, S07 and S08 are implemented and owner-approved, and S09 onward
+remain pending. The later owner decision requires colony code to be
 commented and preserved, superseding removal wording in the original draft.
 Each milestone is reviewed and approved separately; commits and branch
 operations are not implied by implementation approval.
@@ -781,7 +888,7 @@ the interactive save; standalone validation still reports its final notes.
 | M4 (implemented; owner normal-path acceptance reported; final scientific comparison deferred) | Integrate legacy-compatible D3U S04-S05; preserve coordinates/counts and comment migrated colony code | Small-data legacy-oracle/recovery checks plus owner-reported full hs1 S00-S05 and cache reuse; old hs1 results are relocated and currently unavailable |
 | M5 (preservation policy agreed) | Preserve source/data evidence on the current branch; no branch split; comment colony dependencies during downstream integration | Source/data inventory reviewed; old hs1 baseline relocated by owner; final scientific comparison deferred |
 | M6 (S06 and S07 implemented and owner-approved) | Shared binning and Poisson-only D3U statistics (S06-S07); preserve approved legacy rules; comment colony/Empirical work | Small legacy-oracle, boundary, peak/annotation/BH, cache, invalidation and recovery checks; full archived hs1 comparison deferred |
-| M7 | D3U visualization (S08) and separate plot invalidation | Counts agree with shared bins; visual review; plot-only changes reuse extraction and statistics |
+| M7 (S08 implemented and owner-approved) | D3U visualization using S06 values, legacy appearance, individual images and six-cell panel | Small numeric/render/cache/recovery tests, synthetic visual review and owner-reported successful manual individual/panel acceptance; archived hs1 parity deferred |
 | M8 | Decide CENP-B scope and integrate its optional scan/plot stages (S09-S10) | Disabled branch is explicit; saved-CSV redraw and independent invalidation verified |
 | M9 | Legacy result compatibility, publication exports, provenance, and user-run acceptance (S11) | Manuscript exports contain no colony results; accepted legacy data remain intact; full-data execution requires separate authorization |
 | M10 (later) | Reintegrate preserved colony feature against the accepted shared D3U interfaces | Explicit additive feature commits, compatibility checks, and separate colony deliverables before merge |

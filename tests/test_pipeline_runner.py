@@ -65,6 +65,31 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(self.calls, [])
         self.assertEqual(state["summary"]["reused"], 4)
 
+    def test_missing_dependency_names_module_without_exception_text_or_host_path(self):
+        def missing(context, config):
+            raise ModuleNotFoundError("Sensitive server location: /private/server/secret", name="pycirclize")
+        code, state = self.run_graph([Stage("S08", "Circos", handler=missing)])
+        self.assertEqual(code, 1)
+        reason = state["stages"]["S08"]["reason"]
+        self.assertIn("'pycirclize'", reason)
+        self.assertIn("requirements-server.txt", reason)
+        self.assertNotIn("/private", reason)
+        self.assertNotIn("Sensitive", reason)
+
+    def test_missing_project_module_requests_complete_deployment(self):
+        def missing(context, config):
+            raise ModuleNotFoundError("private path", name="recombination.analysis.circos_render")
+        code, state = self.run_graph([Stage("S08", "Circos", handler=missing)])
+        self.assertEqual(code, 1)
+        self.assertIn("Deploy the complete", state["stages"]["S08"]["reason"])
+
+    def test_missing_module_with_unsafe_name_is_redacted(self):
+        def missing(context, config):
+            raise ModuleNotFoundError("private text", name="../../private/server")
+        code, state = self.run_graph([Stage("S08", "Circos", handler=missing)])
+        self.assertEqual(code, 1)
+        self.assertNotIn("private", state["stages"]["S08"]["reason"])
+
     def test_targeted_parameter_invalidation_preserves_independent_branch(self):
         self.run_graph()
         self.calls.clear()

@@ -104,18 +104,30 @@ class SharedCache:
         if self.strict or saved != {"metadata": metadata, "sha256": item["sha256"]}:
             if self.hash(path) != item["sha256"]:
                 return False
-            from recombination.core.pipeline_runner import atomic_json
-            atomic_json(screen, {"metadata": metadata, "sha256": item["sha256"]})
+            self._save_screen(screen, {"metadata": metadata, "sha256": item["sha256"]})
         self.verified[memo] = True
         return True
 
     def _remember(self, path, item):
-        from recombination.core.pipeline_runner import atomic_json
         stat = path.stat()
         metadata = [stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns]
         screen = self.path("catalog/verified/%s.json" % self.key({"path": path.relative_to(self.root).as_posix()}))
-        atomic_json(screen, {"metadata": metadata, "sha256": item["sha256"]})
+        self._save_screen(screen, {"metadata": metadata, "sha256": item["sha256"]})
         self.verified[(str(path), tuple(metadata), item["sha256"])] = True
+
+    @staticmethod
+    def _save_screen(path, value):
+        from recombination.core.pipeline_runner import atomic_json
+        try:
+            atomic_json(path, value)
+        except PermissionError as error:
+            # Windows readers can briefly deny replacement of the same hint
+            # while other workers link/verify identical immutable file bytes.
+            # This record is only an optimization: the caller has already
+            # verified the checksum (or published known validated bytes).
+            # Leave any old hint in place; a future miss rehashes the file.
+            if os.name != "nt" or getattr(error, "winerror", None) not in (5, 32, 33):
+                raise
 
     def candidate(self, recipe):
         """Cheap preflight hint only; unit() still fully validates before reuse."""

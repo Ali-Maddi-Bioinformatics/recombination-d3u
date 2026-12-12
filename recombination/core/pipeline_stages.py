@@ -22,6 +22,8 @@ def configuration_stage(context, config):
 
 
 def default_stages():
+    from recombination.analysis.d3u_circos import build_figures, finish_figures, settings as figure_settings
+    from recombination.core.circos_progress import report_figures
     from recombination.analysis.d3u_statistics import build_statistics, finish_statistics, settings as statistics_settings
     from recombination.core.statistics_progress import report_statistics
     from recombination.analysis.d3u_bins import build_bins, finish_bins, settings as bin_settings
@@ -62,9 +64,10 @@ def default_stages():
               version="m6-poisson-legacy-1", settings=statistics_settings, handler=build_statistics,
               finalize=finish_statistics, content_units=True, reporting=report_statistics),
         Stage("S08", "Render D3U Circos figures", ("S06", "S03"), enabled=plots,
-              settings=lambda c: {"formats": c["outputs"]["formats"], "dpi": c["outputs"]["dpi"]},
-              unavailable="S07 Poisson statistics are integrated; S08 Circos integration is pending."),
-        Stage("S09", "Scan CENP-B candidates", ("S03",), enabled=cenp),
+              version="m7-circos-1", settings=figure_settings, handler=build_figures,
+              finalize=finish_figures, content_units=True, reporting=report_figures),
+        Stage("S09", "Scan CENP-B candidates", ("S03",), enabled=cenp,
+              unavailable="Optional CENP-B scan integration is pending (M8)."),
         Stage("S10", "Render CENP-B figures", ("S09", "S03"), enabled=cenp,
               settings=lambda c: {"formats": c["outputs"]["formats"], "dpi": c["outputs"]["dpi"]}),
     ]
@@ -99,14 +102,17 @@ def reference_stages_for(config, root):
     stages = stages_for(config)
     from recombination.analysis.d3u_bins import shared_policy, hide_disabled_bins
     from recombination.analysis.d3u_statistics import shared_policy as statistics_policy, hide_disabled_statistics
+    from recombination.analysis.d3u_circos import shared_policy as figure_policy, hide_disabled_figures
     from recombination.analysis.d3u_pipeline import hide_unrequested_exports
     def finish_configuration(context, config, receipt):
         hide_unrequested_exports(context, config, receipt)
         hide_disabled_bins(context, config, receipt)
         hide_disabled_statistics(context, config, receipt)
+        hide_disabled_figures(context, config, receipt)
     stages[0] = replace(stages[0], finalize=finish_configuration)
     stages[6] = replace(stages[6], shared=lambda c: shared_policy(c, root))
     stages[7] = replace(stages[7], shared=lambda c: statistics_policy(c, root))
+    stages[8] = replace(stages[8], shared=lambda c: figure_policy(c, root))
     stages[1] = replace(stages[1], inputs=lambda c: local_inputs(c, root, ("source",)))
     stages[3] = replace(stages[3], inputs=lambda c: local_inputs(c, root, ("chromosome_sizes", "cytobands")))
     for index in (1, 2, 3, 4, 5):

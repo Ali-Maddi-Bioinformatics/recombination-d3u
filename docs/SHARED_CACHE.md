@@ -15,7 +15,7 @@ can be shared independently; normalized S03 results additionally require the
 standard annotation choices and chromosome selection. A verified synthetic demo
 profile is isolated from human data and uses exact, embedded fixture content.
 
-S01-S07 support whole-stage cache hits. S04/S05 require all twelve motifs in
+S01-S08 support whole-stage cache hits. S04/S05 require all twelve motifs in
 default order and the default chromosome selection. D3U unit keys include
 content hashes, the ordered motif list and the legacy extraction contract/code.
 Custom D3U configurations use content-keyed private checkpoints. CSVs are
@@ -35,6 +35,21 @@ annotated outputs remain private. Numeric keys include S06 content, background
 radius, method and numeric backend; annotation keys use peak bounds, chromosome
 length, relevant cytobands and radii. BH is global, not per chromosome. Alpha
 does not enter test/BH keys. These adapters do not alter S01-S06 fingerprints.
+S08 adds `output/circos_figures.json`. Individual lossless PNG masters, requested
+JPEG derivatives and the six-cell panel are separate units. Default eligible
+reference/bin/cytoband profiles at 600 DPI can share artifacts; custom resolutions
+remain private. Formats do not enter master identities. Panel recipes use source
+image hashes, configuration-derived title and layout. Library/FreeType versions,
+font hashes and default style are included. S07 settings do not affect raw-density
+image identity. The public index lists only requested formats; internal PNG
+masters may remain registered even when exporting JPG only.
+
+Windows screening-record writes are best effort only for sharing/access-denied
+errors 5/32/33. Concurrent readers/writers of the same optional verified-metadata
+hint can otherwise cause `os.replace` to fail. The checksum has already been
+verified or known validated bytes published before saving this hint. Losing the
+hint causes a later reader to rehash; it never bypasses content verification.
+Other errors and all authoritative object/manifest/checkpoint writes remain fatal.
 Private M4 stage receipts can reference content-keyed checkpoint generations
 within their own stage directory. Cross-stage and input-directory references
 remain rejected; other stages retain their narrower signature-directory boundary.

@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 from recombination.config import run_config as rc
 from recombination.core.pipeline_runner import Runner, Context, StageError, atomic_json
-from recombination.core.pipeline_stages import reference_stages_for
+from tests.pipeline_scope import stages_through_s07 as reference_stages_for
 from recombination.core.artifact_refs import resolve_location
 from recombination.analysis.d3u_workers import run_chromosome
 from recombination.reference.reference_demo import create_demo
@@ -53,6 +53,7 @@ class ParallelTests(unittest.TestCase):
     def small(self):
         config, path = create_demo(self.workspace)
         config["cache"]["mode"] = "off"
+        config["outputs"]["dpi"] = 72  # Low-cost images in the CLI subprocess test.
         config["motifs"] = ["(AT)3", "(TA)3"]
         atomic_json(path, config)
         return path

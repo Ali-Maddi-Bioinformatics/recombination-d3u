@@ -552,6 +552,20 @@ class Runner:
                 except KeyboardInterrupt:
                     self.transition(stage.id, "interrupted", "INTERRUPTED", "Stopped; completed checkpoints are retained.")
                     return self.finish(reused, interrupted=True)
+                except ModuleNotFoundError as error:
+                    # Module identifiers are useful diagnostics; exception text
+                    # and paths can contain host locations or sensitive data.
+                    name = error.name
+                    safe = (isinstance(name, str) and len(name) <= 200 and
+                            re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*", name))
+                    if safe and name.split(".", 1)[0] == "recombination":
+                        reason = "Missing project module '%s'. Deploy the complete current project files." % name
+                    elif safe:
+                        reason = ("Missing Python module '%s'. Check/install requirements-server.txt dependencies "
+                                  "in the Python environment used for this run.") % name
+                    else:
+                        reason = "A required Python module is missing. Check requirements-server.txt and deployed project files."
+                    self.transition(stage.id, "failed", "FAILED", reason)
                 except StageError as error:
                     self.transition(stage.id, "failed", "FAILED", str(error))
                 except Exception as error:

@@ -25,6 +25,7 @@ recombination/                  # Importable application package
     progress_lifecycle.py        # Final activity updates, failure and cancellation
     chromosome_progress.py      # Aggregate reporting around durable checkpoints
     d3u_progress.py             # M4 preflight, progress counters and final verification
+    circos_progress.py          # S08 figure/panel progress and integrity lifecycle
     d3u_execution.py            # Per-stage worker planning and ordered result binding
     worker_pool.py             # Bounded spawn workers and cancellation cleanup
     shared_cache.py              # Workspace objects, bundles and writer locks
@@ -41,6 +42,8 @@ recombination/                  # Importable application package
     d3u_bins.py                  # S06 legacy-statistics binning and checkpoint index
     d3u_statistics.py            # S07 independent tests, annotation, BH and filtering
     poisson_kernels.py           # Preserved Poisson kernels; Empirical/colony code commented
+    d3u_circos.py                # S08 independent figure/export/panel checkpoints
+    circos_render.py             # Headless legacy-style rendering using S06 values
     d3u_workers.py               # Isolated chromosome jobs, no nested workers
     cenp_b_analysis.py
     cenp_b_plots.py

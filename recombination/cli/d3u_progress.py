@@ -32,6 +32,17 @@ class D3UConsole:
             elif final and status != "COMPLETED" and batch["current"]:
                 rows.append("Stopped at %s: %d / %d files verified" %
                             (batch["current"], batch["file_done"], batch["file_total"]))
+        elif phase == "figures":
+            rows = [self.bar("Completed Circos figures", batch["done"], batch["total"], "figures", status),
+                    self.bar("Prepared sectors — " + (batch["current"] or "Preparing"),
+                             batch["sub_done"], batch["sub_total"], "chromosomes", status)]
+            if not batch["total"]:
+                rows = ["No nuclear chromosomes; no Circos figures", "No rendering requested"]
+            elif batch["detail"] and not final:
+                rows[1] += " | " + batch["detail"]
+        elif phase == "figure_panel":
+            rows = ["Circos panel — " + batch["current"] + " | " +
+                    (status if final else batch.get("task_status", "running").upper()), batch["detail"]]
         elif phase == "statistics_final":
             rows = ["Statistics finalization — " + batch["current"] + " | " +
                     (status if final else batch.get("task_status", "running").upper())]
@@ -99,9 +110,10 @@ class D3UConsole:
             return False  # Never hide corruption, lock waits, warnings or errors.
         if action == "D3U_START":
             candidates = batch["shared_candidates"] + batch["private_candidates"]
-            print("%s | Cache preflight: %d / %d chromosome candidates (%d shared, %d private); "
+            label = "figure" if stage == "S08" else "chromosome"
+            print("%s | Cache preflight: %d / %d %s candidates (%d shared, %d private); "
                   "%d missing. Validation precedes reuse." %
-                  (stage, candidates, batch["chromosomes"], batch["shared_candidates"],
+                  (stage, candidates, batch["chromosomes"], label, batch["shared_candidates"],
                    batch["private_candidates"], batch["chromosomes"] - candidates), flush=True)
             if batch.get("worker_plan"):
                 plan = batch["worker_plan"]

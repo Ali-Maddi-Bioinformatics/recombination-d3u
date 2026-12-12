@@ -13,7 +13,7 @@ import pandas as pd
 from recombination.analysis import d3u_bins as bins, d3u_pipeline as d3u
 from recombination.config import run_config as rc
 from recombination.core.pipeline_runner import Runner, Context, atomic_json, StageError
-from recombination.core.pipeline_stages import reference_stages_for
+from tests.pipeline_scope import stages_through_s07 as reference_stages_for
 from recombination.core.artifact_refs import resolve_location
 from recombination.reference.reference_demo import create_demo
 from recombination.legacy import statistics_analysis as legacy
