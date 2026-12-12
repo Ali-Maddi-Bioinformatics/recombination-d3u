@@ -4,6 +4,60 @@ For current functionality, inputs, outputs, and usage, see [README.md](../README
 For source locations, package imports and executable commands, see
 [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 
+## S11 / M9 approved final-deliverable contract (2026-12-12)
+
+The owner completed the item-by-item review and approved this contract. Record
+and commit this roadmap contract first, then implement S11 on the current branch.
+Only small-data automated tests are authorized. Do not commit implementation
+before the owner's manual test and subsequent approval.
+
+- Select only requested deliverables: S05 occurrence/individual/paired/integrated
+  D3U tables; S07 pair summary, peaks, significant Poisson peaks and method report;
+  requested S08 individuals/panel; S09 sites/summary and requested S10 individuals
+  and eligible overviews. Preserve scientific contents, columns and filenames.
+- Exclude internal checkpoints, histogram data and unrequested internal PNG
+  masters. Exclude colony/Empirical deliverables; do not apply additional L1/L2
+  filters until the owner defines and approves those rules. Keep valid old data.
+- Publish results.json containing analysis/family, producer stage, relevant
+  chromosome/signal/layout, format, run-relative/cache location, size and recorded
+  SHA-256. Keep cached payloads shared; no large-file duplication. This index
+  depends on its workspace; a portable copied bundle is separate future work.
+- Build the index from validated stage manifests, not directory discovery.
+  Require requested producers to be completed. Verify registered references,
+  containment, integrity and the approved table/image schemas using existing
+  producer validators and integrity policy. Do not rerun scientific calculations.
+  Accept valid zero/empty results and intentionally skipped subset panels.
+- README_Results.txt is an English guide to run identity, input provenance,
+  scientific settings, effective worker overrides, image DPI/formats, results,
+  valid empty/skipped cases, coordinate conventions and interpretation limits.
+  Its BH explanation says only that correction covers the D3U Poisson testing
+  family; do not mention colonies, Empirical or the article in that explanation.
+  Do not invent unknown metadata or imply CENP-B sequence matches prove binding.
+- results.json is the structured deliverable index; README_Results.txt is the
+  human guide; extend existing run_manifest.json for execution/provenance.
+  state.json/events keep current status/reuse counts. Record effective run-only
+  worker overrides without modifying input.json. Public filesystem paths stay
+  relative or typed cache references; remote source URLs retain their meaning.
+- Traverse from the start on every launch; reuse valid prior scientific work.
+  S11 checkpoints validation and report generation. A reusable check cannot hide
+  file changes/corruption. Output selection/report/worker changes invalidate only
+  dependent S11 work; repaired upstream artifacts invalidate affected entries.
+- Prepare and validate the index/report before atomic per-file publication.
+  Use a common completion receipt for the set. Mere presence of old public files
+  does not establish success for the current launch: authoritative S11 state and
+  its validated completion receipt are required. No partial current result is
+  announced as complete. Leave scientific repair to the producing stage on retry.
+- Success requires all requested stages and S11: exit 0. Failure is 1, missing
+  prerequisite 3, interruption 130 (existing config/precondition exit 2 stays).
+  Show measurable validation progress and activity for report/publication work;
+  terminal failure/interruption updates must retain the last measured position.
+- Small-data acceptance: selection combinations, exact schemas/formats and
+  forbidden fields, missing/corrupt/escaping refs, valid empty/no-panel cases,
+  accurate provenance/effective overrides/BH wording/relative paths, shared/private
+  references without copies, interruption at validation/report/publication,
+  checkpoint recovery, selective invalidation and successful end-to-end exit 0.
+  Owner real-data acceptance and archived hs1 parity remain separate gates.
+
 ## S10 owner acceptance and next milestone (2026-12-12)
 
 The owner approved all S10 code, tests and documentation for commit and reported
