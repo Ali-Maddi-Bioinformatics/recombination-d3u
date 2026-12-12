@@ -27,7 +27,8 @@ RUN_ID_PATTERN = re.compile(r"run_\d{8}T\d{9}Z_[0-9a-f]{12}\Z")
 MOTIFS = ["(%s)3" % core for core in
           ("AC", "CA", "AG", "GA", "AT", "TA", "CG", "GC", "CT", "TC", "GT", "TG")]
 CHROMOSOMES = ["chr%d" % number for number in range(1, 23)] + ["chrX", "chrY", "chrM"]
-PARALLEL_STAGES = {"S04": "D3U occurrence extraction", "S05": "D3U maps and summaries"}
+PARALLEL_STAGES = {"S04": "D3U occurrence extraction", "S05": "D3U maps and summaries",
+                   "S09": "CENP-B candidate search"}
 
 
 class ConfigError(ValueError):

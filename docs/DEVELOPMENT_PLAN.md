@@ -4,6 +4,25 @@ For current functionality, inputs, outputs, and usage, see [README.md](../README
 For source locations, package imports and executable commands, see
 [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 
+## S09 owner acceptance and remaining stages (2026-12-12)
+
+The owner approved all S09 implementation, tests and documentation for commit
+and reported a manual run on real data whose results appeared correct. This is
+owner-reported normal-path acceptance; no particular assembly, site count,
+cache/recovery scenario or archived-baseline comparison is inferred from this
+report. The agent did not repeat the real-data scan. Prior small-fixture test
+evidence remains applicable; this acceptance update changes documentation only.
+
+The next step is to review and agree S10: integrate the existing CENP-B plotting
+code with saved S09 tables and S03 annotations, preserve the existing scientific
+and visual conventions, and add independent image checkpoints/cache/progress.
+Do not implement it until its details have been agreed. S11/M9 then validates
+requested deliverables, publication exports and provenance, with colony and
+Empirical results excluded from this article. The final comparison against
+archived hs1 results remains deferred until the owner makes them available.
+Colony/Empirical reintroduction is later work, not required for this article;
+the same-branch policy remains in effect.
+
 ## Server dependency diagnostic follow-up (2026-12-12; owner approved for commit)
 
 The owner reported S08 failing with a generic ModuleNotFoundError on the server.
@@ -801,8 +820,9 @@ M1/M2 are accepted. M3 is implemented; small-data checks pass and full-data
 acceptance remains pending as recorded above;
 M4 is implemented with focused small-data checks under the contract above;
 M5 preservation and same-branch policy are agreed; S06 is implemented and
-owner-approved, S07 and S08 are implemented and owner-approved, and S09 onward
-remain pending. The later owner decision requires colony code to be
+owner-approved, S07 and S08 are implemented and owner-approved. S09 is now
+implemented under the approved contract below; S10 and S11 remain pending.
+The later owner decision requires colony code to be
 commented and preserved, superseding removal wording in the original draft.
 Each milestone is reviewed and approved separately; commits and branch
 operations are not implied by implementation approval.
@@ -889,10 +909,67 @@ the interactive save; standalone validation still reports its final notes.
 | M5 (preservation policy agreed) | Preserve source/data evidence on the current branch; no branch split; comment colony dependencies during downstream integration | Source/data inventory reviewed; old hs1 baseline relocated by owner; final scientific comparison deferred |
 | M6 (S06 and S07 implemented and owner-approved) | Shared binning and Poisson-only D3U statistics (S06-S07); preserve approved legacy rules; comment colony/Empirical work | Small legacy-oracle, boundary, peak/annotation/BH, cache, invalidation and recovery checks; full archived hs1 comparison deferred |
 | M7 (S08 implemented and owner-approved) | D3U visualization using S06 values, legacy appearance, individual images and six-cell panel | Small numeric/render/cache/recovery tests, synthetic visual review and owner-reported successful manual individual/panel acceptance; archived hs1 parity deferred |
-| M8 | Decide CENP-B scope and integrate its optional scan/plot stages (S09-S10) | Disabled branch is explicit; saved-CSV redraw and independent invalidation verified |
+| M8 (S09 implemented and owner-approved; manual real-data acceptance reported; S10 pending) | Integrate the approved independent CENP-B scan, then saved-table plotting | Small-data scientific parity, atomic chromosome checkpoints, worker/cache equivalence and recovery; owner reports a successful real-data S09 test; S10 redraw acceptance remains separate |
 | M9 | Legacy result compatibility, publication exports, provenance, and user-run acceptance (S11) | Manuscript exports contain no colony results; accepted legacy data remain intact; full-data execution requires separate authorization |
 | M10 (later) | Reintegrate preserved colony feature against the accepted shared D3U interfaces | Explicit additive feature commits, compatibility checks, and separate colony deliverables before merge |
 
 Resolve scientific choices at their relevant milestone rather than changing
 them implicitly during infrastructure refactoring. Existing results are
 preserved, and any required scientific recomputation is discussed explicitly.
+
+### S09 approved implementation contract (2026-12-12)
+
+The owner approved implementation after completing the item-by-item review.
+Continue on pro_feature_app_develop; do not create a feature split or commit
+implementation without separate approval. Validate only on small synthetic data.
+
+- Reuse the existing 17-base XTTCGXXXXAXXCGGGX scanner: X is A/C/G/T,
+  both strands, exact overlapping matches, case-insensitive, streaming 4 MiB
+  blocks with 16-base overlap. Preserve reference and motif-oriented sequences.
+- Preserve 1-based inclusive sites (End-Start+1=17), intervening-base gaps
+  including negative overlaps, natural chromosome/site ordering, and the old
+  CENP-B chromosome selection: chrM remains when selected (unlike D3U statistics).
+- Extract centromeric annotation from same-assembly acen intervals. UCSC
+  [start,end) becomes [start+1,end]; merge touching/overlapping intervals,
+  reject disjoint acen rather than filling gaps. Current conversion is correct.
+  Retain nuclear acen/length validation and existing missing-acen chrM behavior.
+- Preserve inside/outside/overlaps_boundary/not_annotated, signed margins,
+  blank non-applicable fields and no_sites. Outside means Total-Inside and
+  includes boundary overlaps; the separate boundary count is not additive.
+  Annotation-defined acen and sequence matches do not establish protein binding.
+- Preserve CENP_B_sites.csv (12 columns) and CENP_B_chromosome_summary.csv
+  (21 columns), including their CENP-B gaps. No colony, Empirical, Poisson or BH.
+  Correct the old hard-coded hs1 labels/links: use the selected canonical
+  assembly; hs1/hg38 browser links use the matching database, unknown assembly
+  links stay blank. Do not silently mislabel custom references.
+- S09 consumes S02 sequences and S03 annotations independently of D3U.
+  optional_analyses.cenp_b enables it. S10 alone will render figures; the old
+  standalone RUN_SITE_ANALYSIS switch does not control pipeline execution.
+- Use existing parent-owned spawn scheduling and configurable global/S09
+  ceilings (CPU-minus-one global default). Workers do not print or edit run
+  state. Display overall completed chromosomes above scanned bases per worker;
+  only measurable totals receive percentages. Final validation is explicit.
+- Commit each chromosome unit only after scan and validation. Interrupted
+  chromosomes restart; completed valid chromosomes are reused. Unit identities
+  cover sequence content/length, chromosome, acen bounds, motif/strands,
+  assembly/species and method. Workers/figure settings are execution-only.
+- Use the existing default-reference shared-cache policy; custom/off results
+  remain private. Cache presence must not alter scientific content. Publish
+  both final CSVs in one validated checkpoint, then publish the output index.
+- Acceptance: tiny independent/basewise and old-scanner oracles, chunk/strand/
+  coordinate/acen boundaries, empty and chrM results, correct assembly links,
+  sequential/parallel and shared/private equivalence, same/new-run reuse,
+  interruption, damaged checkpoint repair, selective invalidation and disabled
+  behavior. No real-genome scan/download is authorized by this milestone.
+
+S09 implementation evidence (small fixtures only): ten dedicated integration
+tests cover the original scanner and independent basewise oracle, exact table
+parity, assembly links, empty/mitochondrial cases, serial/parallel results,
+private/shared reuse, corrupt-unit repair, sequential and parallel interruption,
+selective annotation invalidation, disabled export and console hierarchy. The
+existing standalone scanner, saved-CSV plotting and worker-setup tests pass.
+The public index is output/cenp_b_analysis.json. The normal implementation
+boundary is now S10 (exit 3); this is not evidence that S10 is implemented.
+The owner subsequently approved S09 and reported a successful manual real-data
+test (see the acceptance entry above). Final archived-hs1 comparison remains
+pending; it has not been established by the reported normal-path test.

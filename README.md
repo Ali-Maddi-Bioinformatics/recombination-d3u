@@ -446,7 +446,8 @@ D3U bin counts. S07 computes legacy-compatible Poisson statistics and regional
 annotations. Later scientific stages remain
 explicitly `blocked`, and unrequested branches are `disabled`. Reference stages
 themselves do not execute scientific searches; the run command now proceeds to
-the requested D3U stages. S08 renders Circos figures; CENP-B integration remains pending.
+the requested D3U stages. S08 renders Circos figures; S09 scans CENP-B candidates.
+CENP-B figure integration (S10) remains pending.
 
 Execution metadata lives inside this run's chosen output folder:
 
@@ -496,9 +497,10 @@ different output path is selected. Avoid editing inputs during execution.
 Runner exit statuses: `0` all requested stages completed/reused, `1` stage
 failure, `2` invalid configuration or execution precondition (including a busy
 run), `3` pending prerequisites or unimplemented handlers, `130` interruption.
-With S08 integrated, the default run completes S00-S08 and returns `3` at the
-pending optional CENP-B boundary. Its next invocation can reuse all nine stages. CENP-B and final
-export integration also remain pending; exit `3` does not itself mean failure.
+With S09 integrated, a valid default run completes S00-S09 and returns `3` at
+the pending CENP-B figure boundary (S10). Its next invocation can reuse completed
+stages. CENP-B figures and final export integration remain pending; exit `3`
+does not itself mean failure. S09 requires valid nuclear acen annotations.
 Existing setup/validation flags keep
 their earlier behavior; `--run` does not launch the stage runner.
 
@@ -843,9 +845,50 @@ Synthetic individual/panel previews for visual inspection are under
 `output/S08_Plot_Preview/`; these are illustrative counts, not biological results.
 Real-data/publication-DPI visual acceptance remains a manual step.
 
-### Configurable chromosome workers (S04/S05)
+### CENP-B candidate analysis (S09)
 
-S04 and the per-chromosome part of S05 default to available logical CPUs minus
+When `optional_analyses.cenp_b` is true, S09 consumes the prepared S02 sequences
+and S03 annotations independently of D3U. It searches both strands for exact,
+overlapping matches of `XTTCGXXXXAXXCGGGX`, where X is A/C/G/T. Soft masking is
+ignored. Files are streamed in 4-MiB blocks with a 16-base overlap; worker memory
+does not require loading an entire chromosome. No hard RAM limit is imposed.
+The standalone script and its plot-only switch remain available; that switch
+does not disable a requested pipeline scan.
+
+The public index is `workspace/<run-id>/output/cenp_b_analysis.json` (or the
+configured output folder). Its `tables` entries resolve the actual local/cache
+locations of `CENP_B_sites.csv` (12 unchanged columns) and
+`CENP_B_chromosome_summary.csv` (21 unchanged columns). Do not assume a copied
+CSV exists directly under output: the index avoids duplicating shared files.
+Both final CSVs are committed together after all selected chromosomes validate.
+
+Coordinates are 1-based inclusive: `End_Locus - Start_Locus + 1 == 17`.
+Reference sequence, motif-oriented sequence, both-strand ordering and negative
+overlap gaps follow the original scanner. chrM is included when selected; its
+centromeric comparisons remain blank/`not_annotated`. Nuclear chromosomes require
+acen annotation compatible with their length. Touching/overlapping acen rows
+are merged; disjoint acen rows are rejected rather than filling gaps. UCSC
+`[start,end)` becomes `[start+1,end]`. The outside count includes boundary
+overlaps, which also have a separate count. No colony, Empirical, Poisson or BH
+columns are added. Motif matches and acen overlap alone do not prove binding.
+
+Assembly labels follow the saved canonical assembly. hs1 and hg38 links use the
+corresponding UCSC database; unknown assemblies retain their label and have
+blank browser links. This corrects the standalone scanner's former hard-coded
+hs1 output without changing matching or coordinate calculations.
+
+Each validated chromosome is a durable checkpoint. On interruption, rerun
+`python main.py run <run-id>`: completed valid chromosomes are reused and
+unfinished chromosomes restart. A missing/corrupt unit is rebuilt. Worker count,
+bin size, significance settings and image options do not invalidate S09 scans;
+sequence, relevant acen bounds, assembly or method changes do. Overall completed
+chromosomes appear above per-worker scanned-base progress; final assembly and
+integrity checks have explicit activity displays. `--s09-workers 1` is sequential.
+S09 produces tables only; S10 figure integration remains pending.
+
+### Configurable chromosome workers (S04/S05/S09)
+
+S04, the per-chromosome part of S05 and S09 default to available logical CPUs minus
 one, with a minimum of one worker; S03 remains
 sequential. The stage graph still runs in order. Workers do not create nested
 worker pools. S05 integrated tables remain sequential and preserve configured
@@ -866,14 +909,14 @@ values remain unchanged when moving between machines. For example:
 For example, set `max_workers` to 4 and `stage_workers` to `{"S04": 4, "S05": 2}`
 for different stage limits. `1` selects the original in-process sequential path.
 Actual concurrency is capped by the global ceiling, stage limit, available logical
-CPUs/CPU affinity and number of selected chromosomes. Only S04/S05 overrides are
+CPUs/CPU affinity and number of selected chromosomes. Only S04/S05/S09 overrides are
 currently accepted. Scheduling settings do not enter scientific cache signatures.
 
 During `init --interactive` (or the initial guided menu), the execution section
 appears after the run title. It asks for the global maximum (default: available
 logical CPUs minus one, minimum 1), then
 whether to set separate stage limits (default: No). Choosing Yes asks for every
-currently parallel stage: S04 and S05. Each stage defaults to the global maximum
+currently parallel stage: S04, S05 and S09. Each stage defaults to the global maximum
 unless a saved initial override was supplied; the form rejects values above the
 global ceiling. Enter accepts the displayed default, and 1 selects sequential
 execution. The review shows these settings before saving them in `input.json`.
@@ -884,7 +927,7 @@ editable defaults. They also work with the tiny `--demo` fixture:
 
 ```bash
 python main.py init --interactive
-python main.py init --workers 4 --s04-workers 4 --s05-workers 2
+python main.py init --workers 4 --s04-workers 4 --s05-workers 2 --s09-workers 2
 python main.py init --demo --workers 1
 ```
 
@@ -892,7 +935,7 @@ Run-only CLI overrides leave `input.json` unchanged:
 
 ```bash
 python main.py run <run-id> --workers 1
-python main.py run <run-id> --workers 4 --s04-workers 4 --s05-workers 2
+python main.py run <run-id> --workers 4 --s04-workers 4 --s05-workers 2 --s09-workers 2
 ```
 
 The saved execution block applies again on launches without these flags. Runtime

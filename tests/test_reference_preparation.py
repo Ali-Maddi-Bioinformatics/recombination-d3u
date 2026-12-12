@@ -348,7 +348,8 @@ class PreparationTests(unittest.TestCase):
         self.assertIn("3 / 3 chromosomes", console.getvalue())
         self.assertIn("Binned D3U chromosomes", console.getvalue())
         self.assertIn("Completed Circos figures", console.getvalue())
-        self.assertIn("S09 | BLOCKED", console.getvalue())
+        self.assertIn("S09 | DONE", console.getvalue())
+        self.assertIn("S10 | BLOCKED", console.getvalue())
         self.assertNotIn(str(self.workspace), console.getvalue())
 
     def test_demo_can_be_created_and_run_without_network(self):

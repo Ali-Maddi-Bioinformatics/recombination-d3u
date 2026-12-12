@@ -119,11 +119,14 @@ def chromosome_key(name):
     return int(suffix) if suffix.isdigit() else {"X": 23, "Y": 24, "M": 25}[suffix]
 
 
-def location_link(chromosome, start, end):
+def location_link(chromosome, start, end, assembly="hs1"):
+    # Unknown assemblies must not acquire an incorrect hs1 browser link.
+    if assembly not in {"hs1", "hg38"}:
+        return ""
     suffix = chromosome[3:]
     browser_name = "chr" + (str(int(suffix)) if suffix.isdigit() else suffix)
     return "https://genome.ucsc.edu/cgi-bin/hgTracks?" + urlencode(
-        {"db": "hs1", "position": "%s:%d-%d" % (browser_name, start, end)}
+        {"db": assembly, "position": "%s:%d-%d" % (browser_name, start, end)}
     )
 
 
@@ -246,7 +249,8 @@ def worker_init(events):
     _EVENTS = events
 
 
-def scan_chromosome(name, path, expected_length, centromere, chunk_bytes, strand, output):
+def scan_chromosome(name, path, expected_length, centromere, chunk_bytes, strand, output,
+                    *, assembly="hs1", progress=None):
     patterns = compile_patterns(strand)
     processed, count, forward, inside, boundary = 0, 0, 0, 0, 0
     tail, previous = b"", None
@@ -268,7 +272,7 @@ def scan_chromosome(name, path, expected_length, centromere, chunk_bytes, strand
                 relation = centromere_relation(start, end, centromere)
                 row = [name, reference, start, end, sign,
                        reference if sign == "+" else reference.translate(COMPLEMENT)[::-1],
-                       location_link(name, start, end), "", "", relation, "hs1", COORDINATES]
+                       location_link(name, start, end, assembly), "", "", relation, assembly, COORDINATES]
                 if previous is not None:
                     gap = start - previous[3] - 1
                     previous[8] = gap
@@ -288,6 +292,8 @@ def scan_chromosome(name, path, expected_length, centromere, chunk_bytes, strand
             tail = sequence[-(len(MOTIF) - 1):]
             if _EVENTS is not None:
                 _EVENTS.put((name, processed, count))
+            if progress is not None:
+                progress(name, processed, count)
         if previous is not None:
             writer.writerow(previous)
     if processed != expected_length:
@@ -301,8 +307,8 @@ def scan_chromosome(name, path, expected_length, centromere, chunk_bytes, strand
         name, processed, count, forward, count - forward, first_start, first_end,
         last_start, last_end, c_start, c_end, first_margin, last_margin, inside if centromere else "",
         count - inside if centromere else "", boundary if centromere else "", verdict,
-        location_link(name, first_start, first_end) if count else "",
-        location_link(name, last_start, last_end) if count else "", "hs1", COORDINATES,
+        location_link(name, first_start, first_end, assembly) if count else "",
+        location_link(name, last_start, last_end, assembly) if count else "", assembly, COORDINATES,
     ]))
 
 

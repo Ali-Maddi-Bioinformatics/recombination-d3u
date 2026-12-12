@@ -26,6 +26,8 @@ recombination/                  # Importable application package
     chromosome_progress.py      # Aggregate reporting around durable checkpoints
     d3u_progress.py             # M4 preflight, progress counters and final verification
     circos_progress.py          # S08 figure/panel progress and integrity lifecycle
+    cenp_b_progress.py          # S09 chromosome/base and final integrity progress
+    cenp_b_execution.py         # S09 spawn scheduling and durable result binding
     d3u_execution.py            # Per-stage worker planning and ordered result binding
     worker_pool.py             # Bounded spawn workers and cancellation cleanup
     shared_cache.py              # Workspace objects, bundles and writer locks
@@ -37,12 +39,13 @@ recombination/                  # Importable application package
     reference_preparation.py
     reference_demo.py
     cache_policy.py              # Versioned eligibility and source identities
-  analysis/                     # D3U adapters and standalone CENP-B analysis
+  analysis/                     # D3U/CENP-B adapters and standalone analysis tools
     d3u_pipeline.py              # S04/S05 legacy-compatible D3U adapters
     d3u_bins.py                  # S06 legacy-statistics binning and checkpoint index
     d3u_statistics.py            # S07 independent tests, annotation, BH and filtering
     poisson_kernels.py           # Preserved Poisson kernels; Empirical/colony code commented
     d3u_circos.py                # S08 independent figure/export/panel checkpoints
+    cenp_b_pipeline.py           # S09 CENP-B chromosome checkpoints and table index
     circos_render.py             # Headless legacy-style rendering using S06 values
     d3u_workers.py               # Isolated chromosome jobs, no nested workers
     cenp_b_analysis.py
@@ -81,8 +84,9 @@ workspace data and historical data are ignored by Git.
   stable repository root.
 - `reference` owns S01-S03 and their input discovery, provider metadata, streaming
   I/O, content checks and small demonstration inputs.
-- `analysis` contains integrated S04/S05 D3U adapters and the standalone CENP-B
-  scanner and plotter. CENP-B integration remains M8.
+- `analysis` contains integrated D3U and S09 CENP-B adapters and the standalone CENP-B
+  scanner and plotter. S09 is integrated; CENP-B plotting integration (S10)
+  remains pending in M8.
 - `legacy` preserves the old colony-dependent extraction, statistics and Circos
   workflow, including the former driver. This is organization only; colony
   algorithms, saved results and branch strategy are preserved.

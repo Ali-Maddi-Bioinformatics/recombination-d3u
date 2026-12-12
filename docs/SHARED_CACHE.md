@@ -15,7 +15,7 @@ can be shared independently; normalized S03 results additionally require the
 standard annotation choices and chromosome selection. A verified synthetic demo
 profile is isolated from human data and uses exact, embedded fixture content.
 
-S01-S08 support whole-stage cache hits. S04/S05 require all twelve motifs in
+S01-S09 support whole-stage cache hits. S04/S05 require all twelve motifs in
 default order and the default chromosome selection. D3U unit keys include
 content hashes, the ordered motif list and the legacy extraction contract/code.
 Custom D3U configurations use content-keyed private checkpoints. CSVs are
@@ -44,6 +44,17 @@ font hashes and default style are included. S07 settings do not affect raw-densi
 image identity. The public index lists only requested formats; internal PNG
 masters may remain registered even when exporting JPG only.
 
+S09 adds `output/cenp_b_analysis.json`, referencing the two CENP-B CSVs rather
+than copying shared data into each run. Its default eligibility follows S03's
+standard human reference, annotations and chromosome selection (plus the
+isolated exact demo profile). D3U motifs, statistics, image options and workers
+do not enter S09 identity. Each chromosome has an atomic sites-fragment/summary
+unit keyed by prepared sequence content/length, chromosome, acen bounds,
+assembly/species and scanner method. Custom/off results stay private. Final
+sites and summary CSVs form one validated bundle; the public index is written
+only after complete-stage validation. Interrupted chromosomes restart; completed
+valid units survive interruption and changes to worker limits. S10 is pending.
+
 Windows screening-record writes are best effort only for sharing/access-denied
 errors 5/32/33. Concurrent readers/writers of the same optional verified-metadata
 hint can otherwise cause `os.replace` to fail. The checksum has already been
@@ -61,7 +72,7 @@ a final aggregate pass verifies registered checkpoint groups under the same
 metadata/hash policy. Shared bundle validation is performed once per group;
 duplicate full CSV hashing is not introduced for display purposes.
 
-S04/S05 worker limits are execution-only configuration; changing them does not
+S04/S05/S09 worker limits are execution-only configuration; changing them does not
 invalidate scientific results. Spawn workers commit independent chromosome units
 under the same existing cache/blob locks or private completion receipts. They do
 not write the run state or event log. The parent verifies durable unit metadata,

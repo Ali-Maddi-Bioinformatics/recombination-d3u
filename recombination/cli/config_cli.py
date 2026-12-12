@@ -109,6 +109,7 @@ def main(argv=None):
     init.add_argument("--workers", type=int, help="Save the initial global worker ceiling (default: available logical CPUs minus one, minimum 1).")
     init.add_argument("--s04-workers", type=int, help="Save an initial S04 worker limit.")
     init.add_argument("--s05-workers", type=int, help="Save an initial S05 worker limit.")
+    init.add_argument("--s09-workers", type=int, help="Save an initial S09 worker limit.")
     init.add_argument("--color", choices=("auto", "always", "never"), default=None, dest="init_color",
                       help="Console colors: auto, always, or never.")
     validate = commands.add_parser("validate", help="Validate without prompting or writing files.")
@@ -120,6 +121,7 @@ def main(argv=None):
     run.add_argument("--workers", type=int, help="Run-only S04/S05 worker ceiling; 1 selects sequential execution.")
     run.add_argument("--s04-workers", type=int, help="Run-only S04 worker limit (within --workers/config ceiling).")
     run.add_argument("--s05-workers", type=int, help="Run-only S05 worker limit (within --workers/config ceiling).")
+    run.add_argument("--s09-workers", type=int, help="Run-only S09 worker limit (within --workers/config ceiling).")
     cache = commands.add_parser("cache", help="Inspect the workspace shared cache without modifying artifacts.")
     cache.add_argument("action", choices=("status",))
     args = parser.parse_args(argv)
@@ -152,7 +154,8 @@ def main(argv=None):
                 raise ConfigError("input: a run or configuration link cannot redirect to another location")
             return path
         if args.command == "init":
-            initial_workers = {"max_workers": args.workers, "S04": args.s04_workers, "S05": args.s05_workers}
+            initial_workers = {"max_workers": args.workers, "S04": args.s04_workers, "S05": args.s05_workers,
+                               "S09": args.s09_workers}
             if args.demo:
                 from recombination.reference.reference_demo import create_demo
                 config, path = create_demo(workspace, execution_defaults=initial_workers)
@@ -247,7 +250,7 @@ def main(argv=None):
                 return Runner(path, lambda c: reference_stages_for(c, path.parent), on_event=show,
                               verify_inputs=args.verify_inputs, execution_overrides={
                                   "max_workers": args.workers, "S04": args.s04_workers,
-                                  "S05": args.s05_workers}).run()
+                                  "S05": args.s05_workers, "S09": args.s09_workers}).run()
             except KeyboardInterrupt:
                 ui.warning("Pipeline interrupted. Saved settings and validated checkpoints are retained; rerun the same command.")
                 return 130

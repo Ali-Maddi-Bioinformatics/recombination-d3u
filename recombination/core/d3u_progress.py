@@ -186,6 +186,7 @@ class D3UProgress:
             self.emit()
 
     def verify(self):
+        analysis = "CENP-B" if self.stage == "S09" else "D3U"
         self.phase, self.current, self.detail = "integrity", "", ""
         self.emit("D3U_PHASE")
         for name, artifacts in self.groups:
@@ -199,18 +200,18 @@ class D3UProgress:
                     if key not in bundles:
                         bundle = self.runner.cache.lookup(key)
                         if bundle is None:
-                            raise StageError("D3U shared checkpoint failed final integrity verification.")
+                            raise StageError(analysis + " shared checkpoint failed final integrity verification.")
                         bundles[key] = {entry["name"]: entry for entry in bundle["files"]}
                     registered = bundles[key].get(item["member"])
                     if registered is None or any(registered[field] != item[field] for field in ("size", "sha256")):
-                        raise StageError("D3U shared checkpoint disagrees with its registered content.")
+                        raise StageError(analysis + " shared checkpoint disagrees with its registered content.")
                     path = self.runner.cache.path("artifacts/%s/data/%s" % (key, item["member"]))
                 else:
                     path = self.runner.resolve_artifact(item)
                 if path.stat().st_size != item["size"]:
-                    raise StageError("D3U checkpoint changed before final integrity verification.")
+                    raise StageError(analysis + " checkpoint changed before final integrity verification.")
                 if item.get("storage") != "cache" and self.runner.checksum(path) != item["sha256"]:
-                    raise StageError("D3U checkpoint failed final integrity verification.")
+                    raise StageError(analysis + " checkpoint failed final integrity verification.")
                 # Cache resolution checks registered content under the existing
                 # metadata/hash policy. Do not gratuitously hash huge CSVs twice.
                 self.file_done += 1

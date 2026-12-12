@@ -46,9 +46,11 @@ class D3UConsole:
         elif phase == "figure_panel":
             rows = ["Circos panel — " + batch["current"] + " | " +
                     (status if final else batch.get("task_status", "running").upper()), batch["detail"]]
-        elif phase == "statistics_final":
-            rows = ["Statistics finalization — " + batch["current"] + " | " +
+        elif phase in {"statistics_final", "cenp_final"}:
+            rows = [("CENP-B finalization — " if phase == "cenp_final" else "Statistics finalization — ") + batch["current"] + " | " +
                     (status if final else batch.get("task_status", "running").upper())]
+            if phase == "cenp_final":
+                rows.append(batch["detail"])
         elif phase == "integrated":
             rows = [self.bar("Built integrated D3U bins" if stage == "S06" else "Built integrated D3U maps", batch["done"], batch["total"], "tables", status),
                     "Current signal: " + (batch["current"] or "Preparing") + " | " + batch["detail"]]
@@ -60,6 +62,8 @@ class D3UConsole:
                 label, sub_label, unit = "Binned D3U chromosomes", "Counted D3U pairs", "pairs"
             if stage == "S07":
                 label, sub_label, unit = "Analyzed D3U chromosomes", "Completed Poisson pairs", "pairs"
+            if stage == "S09":
+                label, sub_label, unit = "Scanned CENP-B chromosomes", "Scanned sequence", "bases"
             rows = [self.bar(label, batch["done"], batch["total"], "chromosomes", status),
                     self.bar(sub_label + " — " + (batch["current"] or "Preparing"),
                              batch["sub_done"], batch["sub_total"], unit, status)]
@@ -76,7 +80,7 @@ class D3UConsole:
                     state = worker["status"].upper()
                     rows.append("Worker %d — %s | %s%s" % (worker["slot"], worker["chromosome"], state,
                                 (" | PID %d" % worker["pid"]) if worker.get("pid") else ""))
-                    rows.append(self.bar("  " + sub_label, worker["sub_done"], batch["sub_total"], unit,
+                    rows.append(self.bar("  " + sub_label, worker["sub_done"], worker.get("sub_total", batch["sub_total"]), unit,
                                          state if state in ("COMPLETED", "FAILED", "INTERRUPTED") else "")
                                 + (" | " + worker["detail"] if worker["detail"] else ""))
                 if len(visible) < len(batch["workers"]):
