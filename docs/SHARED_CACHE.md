@@ -67,6 +67,16 @@ another. JPG derivatives depend on validated master content. Format-only changes
 reuse masters; DPI changes do not recount or rescan. Custom/off artifacts remain
 private under the same policy. Final-index publication follows all validation.
 
+S11 is run-local: validation notes, requested-file selection, the English guide
+and their common publication bundle use private content-keyed checkpoints.
+`output/results.json` references existing local/shared deliverables and records
+their registered sizes/hashes; no CSV or raster payloads are duplicated. Before
+reusing format-validation notes, S11 checks file integrity under the same policy.
+Whole-stage reuse also checks selected references before final publication.
+Changing run-only workers or report settings invalidates S11, not scientific
+stage identities. A common receipt plus completed S11 state determines current
+success; partially published or old public documents alone are not sufficient.
+
 Windows screening-record writes are best effort only for sharing/access-denied
 errors 5/32/33. Concurrent readers/writers of the same optional verified-metadata
 hint can otherwise cause `os.replace` to fail. The checksum has already been

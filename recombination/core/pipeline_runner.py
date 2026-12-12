@@ -115,6 +115,7 @@ class Stage:
     content_units: bool = False
     reporting: object = None
     executor: object = None
+    runtime_settings: object = None
 
 
 def ordered(stages):
@@ -520,6 +521,10 @@ class Runner:
                     identity = {"engine": VERSION, "method": stage.version,
                                 "settings": stage.settings(self.stored), "inputs": inputs,
                                 "parents": {key: value["completion_id"] for key, value in parents.items()}}
+                    # Opt-in execution metadata (final reports only). Do not alter
+                    # the scientific identities of existing stages.
+                    if stage.runtime_settings is not None:
+                        identity["runtime"] = stage.runtime_settings(self, self.stored)
                     signature = digest(identity)
                     receipt_path = self.path("pipeline/%s/%s/complete.json" % (stage.id, signature))
                     receipt = self.receipt(receipt_path, signature, content_units=stage.content_units)

@@ -4,6 +4,41 @@ For current functionality, inputs, outputs, and usage, see [README.md](../README
 For source locations, package imports and executable commands, see
 [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 
+## S11 implementation status (owner-approved for commit; manual acceptance pending)
+
+The approved S11 contract was recorded first in independent roadmap commit
+ea3433b. Implementation then added registered deliverable selection, producer
+schema/image checks, content-keyed private validation notes, results.json,
+README_Results.txt, provenance extension and a common publication checkpoint.
+Scientific adapters and their calculation/cache method identities are unchanged.
+The runner's optional runtime_settings hook is used only by S11; existing stages
+retain their previous identity shape. Effective transient worker settings,
+integrity mode and software versions can refresh reports without recomputation.
+
+Final publication checks selected file identities even on whole-S11 reuse.
+The two public files are individually atomic, with a common receipt and completed
+S11 state required for current-launch validity. Existing public documents can
+survive an interrupted newer launch but cannot establish its success. Final
+success now exits 0; disabled/empty/no-panel cases follow the approved contract.
+Reports use English, relative/cache locations and the agreed D3U Poisson BH
+wording. A portable copied bundle and independent per-family DPI remain future
+work. The owner subsequently approved these changes and explicitly authorized
+their commit. No S11 manual real-data test outcome was supplied with that
+authorization; manual acceptance and archived hs1 comparison remain separate.
+
+Small-data validation passed: twelve dedicated S11 tests plus 35 runner,
+worker-form and actual CLI regressions (47 targeted checks). Coverage includes
+each requested analysis branch and mixed outputs, empty/no-figure cases, schema
+and path rejection, effective overrides without input edits, output toggles,
+interruption during validation/report/publication, failed public-copy recovery,
+changes detected even on whole-S11 reuse, same-run reuse and new-run provenance
+over shared scientific payloads without duplicate CSVs. Selection matches
+registered identifiers before any integrity lookup, avoiding repeated validation
+of unrelated bundle members; selected bundles still use the existing complete
+cache-integrity policy. Older scientific-milestone tests explicitly retain a
+pending S11 boundary, while S11 and CLI acceptance exercise exit 0. No real-data
+scan, download or owner acceptance test was performed by the agent.
+
 ## S11 / M9 approved final-deliverable contract (2026-12-12)
 
 The owner completed the item-by-item review and approved this contract. Record
@@ -959,7 +994,9 @@ acceptance remains pending as recorded above;
 M4 is implemented with focused small-data checks under the contract above;
 M5 preservation and same-branch policy are agreed; S06 is implemented and
 owner-approved, S07-S10 are implemented and owner-approved. S10 has small-data
-validation and owner-reported manual real-data acceptance. S11 remains pending.
+validation and owner-reported manual real-data acceptance. S11 is implemented
+under the contract above; owner manual acceptance and implementation commit
+remain pending. Full archived hs1 comparison is still deferred.
 The later owner decision requires colony code to be
 commented and preserved, superseding removal wording in the original draft.
 Each milestone is reviewed and approved separately; commits and branch
@@ -1048,7 +1085,7 @@ the interactive save; standalone validation still reports its final notes.
 | M6 (S06 and S07 implemented and owner-approved) | Shared binning and Poisson-only D3U statistics (S06-S07); preserve approved legacy rules; comment colony/Empirical work | Small legacy-oracle, boundary, peak/annotation/BH, cache, invalidation and recovery checks; full archived hs1 comparison deferred |
 | M7 (S08 implemented and owner-approved) | D3U visualization using S06 values, legacy appearance, individual images and six-cell panel | Small numeric/render/cache/recovery tests, synthetic visual review and owner-reported successful manual individual/panel acceptance; archived hs1 parity deferred |
 | M8 (S09/S10 implemented and owner-approved; manual real-data acceptance reported) | Integrate the approved independent CENP-B scan and saved-table plotting | Small-data scientific/visual parity, image recovery, DPI/format isolation and cache checks; owner reports successful manual real-data testing of S09 and S10; archived hs1 comparison remains deferred |
-| M9 | Legacy result compatibility, publication exports, provenance, and user-run acceptance (S11) | Manuscript exports contain no colony results; accepted legacy data remain intact; full-data execution requires separate authorization |
+| M9 (S11 implemented and owner-approved for commit; manual acceptance pending) | Final deliverable validation/index/guide and provenance, followed by user-run acceptance | Requested outputs retain their scientific contents; no large-file duplication; small-data recovery/selection/report checks; real-data acceptance and archived hs1 comparison remain separate |
 | M10 (later) | Reintegrate preserved colony feature against the accepted shared D3U interfaces | Explicit additive feature commits, compatibility checks, and separate colony deliverables before merge |
 
 Resolve scientific choices at their relevant milestone rather than changing

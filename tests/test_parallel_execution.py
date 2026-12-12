@@ -172,7 +172,7 @@ class ParallelTests(unittest.TestCase):
         result = subprocess.run([sys.executable, "main.py", "--color", "never", "--workspace",
             self.workspace.relative_to(PROJECT_ROOT).as_posix(), "run", path.parent.name,
             "--workers", "2", "--s04-workers", "1"], cwd=PROJECT_ROOT, capture_output=True, text=True, timeout=90)
-        self.assertEqual(result.returncode, 3, result.stderr + result.stdout)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         self.assertIn("Worker 1", result.stdout)
         self.assertIn("Worker 2", result.stdout)
         self.assertNotIn("Traceback", result.stderr)

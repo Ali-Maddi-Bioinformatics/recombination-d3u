@@ -21,7 +21,7 @@ from unittest.mock import patch
 from recombination.core.shared_cache import SharedCache, CacheError, validate_reference
 from recombination.core.artifact_refs import resolve_location
 from recombination.core.pipeline_runner import Runner, atomic_json, read_json
-from recombination.core.pipeline_stages import reference_stages_for
+from tests.pipeline_scope import stages_through_s10 as reference_stages_for
 from recombination.reference.reference_demo import create_demo
 from recombination.reference.cache_policy import PROFILE_VERSION
 from recombination.config import run_config as rc

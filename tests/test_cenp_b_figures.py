@@ -15,7 +15,7 @@ from recombination.analysis import cenp_b_figures as figures, cenp_b_plots as pl
 from recombination.analysis import cenp_b_pipeline as candidates, cenp_b_analysis as scan
 from recombination.config import run_config as rc
 from recombination.core.pipeline_runner import Runner, Context, atomic_json
-from recombination.core.pipeline_stages import reference_stages_for
+from tests.pipeline_scope import stages_through_s10 as reference_stages_for
 from recombination.core.artifact_refs import resolve_location
 from recombination.reference.reference_demo import create_demo
 from tests import test_cenp_b_pipeline as fixtures

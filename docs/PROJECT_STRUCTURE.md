@@ -22,6 +22,9 @@ recombination/                  # Importable application package
     path_utils.py
     pipeline_runner.py
     pipeline_stages.py
+    final_results.py            # S11 index, English guide, provenance and common publication
+    deliverable_validation.py   # Registered-output selection, schemas and integrity
+    result_progress.py          # Grouped S11 validation and report activity
     progress_lifecycle.py        # Final activity updates, failure and cancellation
     chromosome_progress.py      # Aggregate reporting around durable checkpoints
     d3u_progress.py             # M4 preflight, progress counters and final verification
@@ -88,7 +91,8 @@ workspace data and historical data are ignored by Git.
 - `reference` owns S01-S03 and their input discovery, provider metadata, streaming
   I/O, content checks and small demonstration inputs.
 - `analysis` contains integrated D3U and S09 CENP-B adapters and the standalone CENP-B
-  scanner and plotter. S09/S10 are integrated; final exports (S11) remain pending.
+  scanner and plotter. S09/S10 are integrated; S11 validates and indexes final
+  deliverables without changing scientific calculations.
 - `legacy` preserves the old colony-dependent extraction, statistics and Circos
   workflow, including the former driver. This is organization only; colony
   algorithms, saved results and branch strategy are preserved.

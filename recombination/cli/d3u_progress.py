@@ -32,6 +32,10 @@ class D3UConsole:
             elif final and status != "COMPLETED" and batch["current"]:
                 rows.append("Stopped at %s: %d / %d files verified" %
                             (batch["current"], batch["file_done"], batch["file_total"]))
+        elif phase == "final_results":
+            rows = [self.bar("Validated requested deliverables", batch["done"], batch["total"], "files", status)
+                    if batch["total"] else "Preparing final deliverable selection"]
+            rows.append(batch["current"] + " — " + batch["detail"] + ((" | " + status) if final else ""))
         elif phase in {"cenp_histograms", "cenp_images"}:
             if phase == "cenp_histograms":
                 rows = [self.bar("Counted CENP-B sites", batch["done"], batch["total"], "sites", status)
@@ -125,10 +129,13 @@ class D3UConsole:
         if action == "D3U_START":
             candidates = batch["shared_candidates"] + batch["private_candidates"]
             label = batch.get("preflight_label", "figure" if stage == "S08" else "chromosome")
-            print("%s | Cache preflight: %d / %d %s candidates (%d shared, %d private); "
+            if stage == "S11":
+                print("S11 | Checking requested registered outputs; reusing valid checks under the existing integrity policy.", flush=True)
+            else:
+                print("%s | Cache preflight: %d / %d %s candidates (%d shared, %d private); "
                   "%d missing. Validation precedes reuse." %
                   (stage, candidates, batch["chromosomes"], label, batch["shared_candidates"],
-                   batch["private_candidates"], batch["chromosomes"] - candidates), flush=True)
+                       batch["private_candidates"], batch["chromosomes"] - candidates), flush=True)
             if batch.get("worker_plan"):
                 plan = batch["worker_plan"]
                 print("%s | CPU logical: %d; configured limit: %d; active workers: %d" %

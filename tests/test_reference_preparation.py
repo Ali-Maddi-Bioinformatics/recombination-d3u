@@ -109,7 +109,7 @@ class PreparationTests(unittest.TestCase):
 
     def test_local_fasta_prepares_lengths_bands_and_stable_configuration(self):
         code, state = self.run_pipeline()
-        self.assertEqual(code, 3)
+        self.assertEqual(code, 0)
         self.assert_prepared(state)
         config = rc.load_config(self.path)
         self.assertEqual(config["reference"]["source"]["kind"], "chromosome_directory")
@@ -343,14 +343,14 @@ class PreparationTests(unittest.TestCase):
     def test_cli_dynamic_progress_and_s08_boundary(self):
         with patch.object(config_cli, "PROJECT_ROOT", self.workspace), redirect_stdout(io.StringIO()) as console:
             code = config_cli.main(["--workspace", ".", "run", self.config["run"]["id"]])
-        self.assertEqual(code, 3)
+        self.assertEqual(code, 0)
         self.assertIn("Prepared selected chromosomes", console.getvalue())
         self.assertIn("3 / 3 chromosomes", console.getvalue())
         self.assertIn("Binned D3U chromosomes", console.getvalue())
         self.assertIn("Completed Circos figures", console.getvalue())
         self.assertIn("S09 | DONE", console.getvalue())
         self.assertIn("S10 | DONE", console.getvalue())
-        self.assertIn("S11 | BLOCKED", console.getvalue())
+        self.assertIn("S11 | DONE", console.getvalue())
         self.assertNotIn(str(self.workspace), console.getvalue())
 
     def test_demo_can_be_created_and_run_without_network(self):
@@ -360,7 +360,7 @@ class PreparationTests(unittest.TestCase):
             config["outputs"]["dpi"] = 72
             atomic_json(path, config)
             runner = Runner(path, lambda c: reference_stages_for(c, path.parent))
-            self.assertEqual(runner.run(), 3, {key: value.get("reason") for key, value in runner.state["stages"].items()
+            self.assertEqual(runner.run(), 0, {key: value.get("reason") for key, value in runner.state["stages"].items()
                                              if value.get("state") == "failed"})
         transfer.assert_not_called()
         self.assertIn("synthetic", config["run"]["title"])

@@ -53,7 +53,7 @@ migration.
 | `recombination/analysis/d3u_pipeline.py` | Legacy-compatible D3U extraction, checkpointed maps and export index; colony calls remain commented. | S04-S05 |
 | `recombination/analysis/d3u_workers.py` | Spawn-safe chromosome jobs using the unchanged D3U kernels and atomic checkpoints. | S04/S05 workers |
 | `recombination/core/worker_pool.py` | Bounded worker slots, parent-only event display, cooperative stop and process cleanup. | Shared execution infrastructure |
-| `recombination/core/pipeline_stages.py` | S00-S11 graph and configuration/reference adapters; later scientific handlers are explicitly blocked. | `python main.py run <run-id>` |
+| `recombination/core/pipeline_stages.py` | S00-S11 graph, scientific adapters and final-deliverable validation/publication. | `python main.py run <run-id>` |
 | `recombination/reference/reference_preparation.py` | S01-S03 acquisition, chromosome preparation, annotation compatibility and durable configuration updates. | Stage adapters |
 | `recombination/reference/reference_io.py` | Resumable HTTP, streaming FASTA/gzip/ZIP and reference annotation parsers. | Standard-library helpers |
 | `recombination/reference/reference_demo.py` | Tiny labelled synthetic input for owner acceptance, with no network requests. | `python main.py init --demo` |
@@ -497,10 +497,10 @@ different output path is selected. Avoid editing inputs during execution.
 Runner exit statuses: `0` all requested stages completed/reused, `1` stage
 failure, `2` invalid configuration or execution precondition (including a busy
 run), `3` pending prerequisites or unimplemented handlers, `130` interruption.
-With S10 integrated, a valid default run completes S00-S10 and returns `3` at
-the pending final-export boundary (S11). Its next invocation can reuse completed
-stages. Final export integration remains pending; exit `3`
-does not itself mean failure. S09 requires valid nuclear acen annotations.
+With S11 integrated, a valid requested run completes S00-S11 and returns `0`.
+Subsequent invocations reuse valid scientific artifacts and final checkpoints.
+Exit `3` still indicates a missing prerequisite; it does not itself mean failure.
+S09 requires valid nuclear acen annotations.
 Existing setup/validation flags keep
 their earlier behavior; `--run` does not launch the stage runner.
 
@@ -929,6 +929,56 @@ Image tasks count internal PNG masters and requested JPEG derivatives. Unknown
 drawing/save durations have activity text instead of invented percentages.
 Rerun the same `python main.py run <run-id>` after a stop; validated units remain
 reusable. The final index is published after all requested images validate.
+
+### Final result index and guide (S11)
+
+A successful run produces these run-local documents under the configured output
+folder (default `workspace/<run-id>/output/`):
+
+- `results.json`: requested deliverables with analysis/family, producer stage,
+  chromosome/signal/layout where applicable, format, relative/cache location,
+  file size and recorded SHA-256. Large payloads remain in their original store.
+- `README_Results.txt`: English guide to run identity, reference provenance,
+  scientific settings, effective worker overrides, image settings, output files,
+  valid empty/skipped cases, coordinates and interpretation.
+- `run_manifest.json`: existing execution plan/settings, extended with provenance,
+  software/method identity and the final-document references.
+- `state.json`, `artifacts.json` and `logs/events.jsonl`: authoritative stage state,
+  registered artifacts and current-launch events/reuse information.
+
+Only requested S05 tables, S07 statistics/method report, S08 images and S09/S10
+CENP-B tables/images are listed. Internal histogram/checkpoint files and internal
+PNG masters for JPG-only exports are not listed. Colony/Empirical results and
+additional undefined L1/L2 filters are not included. Scientific table contents,
+filenames and calculation methods are preserved.
+
+S11 selects from registered producer manifests, checks requested output coverage,
+containment and integrity, and uses the existing table/image schemas. Format
+checks have content-keyed private checkpoints. Integrity/reference checks still
+run before reuse, including on whole-S11 reuse; a validation note cannot bypass
+file-change detection. Shared files follow the existing metadata/hash policy;
+recorded hashes do not imply that all large cached files were rehashed. Use
+`--verify-inputs` for strict verification. Valid empty statistical tables, zero
+counts and intentionally skipped subset panels are accepted and explained.
+
+S11's runtime identity includes effective worker overrides, integrity mode and
+software versions; report changes do not enter scientific-stage identities.
+Changing only worker ceilings refreshes the final report without scientific
+recomputation or modifying input.json. D3U and CENP-B coordinate conventions are
+documented separately; BH is described as correction of the D3U Poisson family.
+
+Index/guide are prepared in checkpoints and validated as one publication bundle.
+The S11 completion receipt covers both. Public copies are atomically replaced
+one file at a time; the filesystem does not offer a two-file atomic replacement.
+Success requires matching completed S11 state and a valid common receipt, not
+merely the presence of results.json. After a failed/interrupted newer launch,
+old documents may remain but do not establish current-launch success. Retry the
+same run: valid units are reused and damaged scientific files are repaired by
+their producers during traversal. A successful full run exits `0`; failure is
+`1`, invalid setup/precondition `2`, missing prerequisite `3`, interruption `130`.
+
+The index is workspace-dependent. Moving it alone does not move shared results;
+a portable copied export bundle is separate future functionality.
 
 ### Configurable chromosome workers (S04/S05/S09)
 
