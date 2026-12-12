@@ -15,7 +15,7 @@ can be shared independently; normalized S03 results additionally require the
 standard annotation choices and chromosome selection. A verified synthetic demo
 profile is isolated from human data and uses exact, embedded fixture content.
 
-S01-S09 support whole-stage cache hits. S04/S05 require all twelve motifs in
+S01-S10 support whole-stage cache hits. S04/S05 require all twelve motifs in
 default order and the default chromosome selection. D3U unit keys include
 content hashes, the ordered motif list and the legacy extraction contract/code.
 Custom D3U configurations use content-keyed private checkpoints. CSVs are
@@ -53,7 +53,19 @@ unit keyed by prepared sequence content/length, chromosome, acen bounds,
 assembly/species and scanner method. Custom/off results stay private. Final
 sites and summary CSVs form one validated bundle; the public index is written
 only after complete-stage validation. Interrupted chromosomes restart; completed
-valid units survive interruption and changes to worker limits. S10 is pending.
+valid units survive interruption and changes to worker limits.
+
+S10 adds `output/cenp_b_figures.json`. Histogram checkpoints depend on S09 table
+content, assembly, bin size and histogram method, excluding DPI/formats/style.
+Their shared eligibility follows S09 standard references at the default 1-Mb
+width. Image units additionally require the default 600 DPI for sharing; custom
+DPI still reuses eligible shared histograms. Individual/panel PNG keys include
+the selected histogram values, chromosome summaries, cytobands, assembly, DPI,
+renderer/style/library/font identity. Overviews are redrawn from histogram data,
+not assembled from rasters; repairing one image does not require redrawing
+another. JPG derivatives depend on validated master content. Format-only changes
+reuse masters; DPI changes do not recount or rescan. Custom/off artifacts remain
+private under the same policy. Final-index publication follows all validation.
 
 Windows screening-record writes are best effort only for sharing/access-denied
 errors 5/32/33. Concurrent readers/writers of the same optional verified-metadata

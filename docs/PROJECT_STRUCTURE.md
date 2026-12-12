@@ -27,6 +27,7 @@ recombination/                  # Importable application package
     d3u_progress.py             # M4 preflight, progress counters and final verification
     circos_progress.py          # S08 figure/panel progress and integrity lifecycle
     cenp_b_progress.py          # S09 chromosome/base and final integrity progress
+    cenp_b_plot_progress.py     # S10 counting, sequential image tasks and integrity
     cenp_b_execution.py         # S09 spawn scheduling and durable result binding
     d3u_execution.py            # Per-stage worker planning and ordered result binding
     worker_pool.py             # Bounded spawn workers and cancellation cleanup
@@ -46,6 +47,8 @@ recombination/                  # Importable application package
     poisson_kernels.py           # Preserved Poisson kernels; Empirical/colony code commented
     d3u_circos.py                # S08 independent figure/export/panel checkpoints
     cenp_b_pipeline.py           # S09 CENP-B chromosome checkpoints and table index
+    cenp_b_figures.py            # S10 independent histogram/image/export checkpoints
+    cenp_b_render.py             # Headless original CENP-B layouts and safe raster decoding
     circos_render.py             # Headless legacy-style rendering using S06 values
     d3u_workers.py               # Isolated chromosome jobs, no nested workers
     cenp_b_analysis.py
@@ -85,8 +88,7 @@ workspace data and historical data are ignored by Git.
 - `reference` owns S01-S03 and their input discovery, provider metadata, streaming
   I/O, content checks and small demonstration inputs.
 - `analysis` contains integrated D3U and S09 CENP-B adapters and the standalone CENP-B
-  scanner and plotter. S09 is integrated; CENP-B plotting integration (S10)
-  remains pending in M8.
+  scanner and plotter. S09/S10 are integrated; final exports (S11) remain pending.
 - `legacy` preserves the old colony-dependent extraction, statistics and Circos
   workflow, including the former driver. This is organization only; colony
   algorithms, saved results and branch strategy are preserved.

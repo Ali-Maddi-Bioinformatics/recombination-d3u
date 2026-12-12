@@ -447,7 +447,7 @@ annotations. Later scientific stages remain
 explicitly `blocked`, and unrequested branches are `disabled`. Reference stages
 themselves do not execute scientific searches; the run command now proceeds to
 the requested D3U stages. S08 renders Circos figures; S09 scans CENP-B candidates.
-CENP-B figure integration (S10) remains pending.
+S10 renders CENP-B figures from the saved S09 tables.
 
 Execution metadata lives inside this run's chosen output folder:
 
@@ -497,9 +497,9 @@ different output path is selected. Avoid editing inputs during execution.
 Runner exit statuses: `0` all requested stages completed/reused, `1` stage
 failure, `2` invalid configuration or execution precondition (including a busy
 run), `3` pending prerequisites or unimplemented handlers, `130` interruption.
-With S09 integrated, a valid default run completes S00-S09 and returns `3` at
-the pending CENP-B figure boundary (S10). Its next invocation can reuse completed
-stages. CENP-B figures and final export integration remain pending; exit `3`
+With S10 integrated, a valid default run completes S00-S10 and returns `3` at
+the pending final-export boundary (S11). Its next invocation can reuse completed
+stages. Final export integration remains pending; exit `3`
 does not itself mean failure. S09 requires valid nuclear acen annotations.
 Existing setup/validation flags keep
 their earlier behavior; `--run` does not launch the stage runner.
@@ -884,7 +884,51 @@ bin size, significance settings and image options do not invalidate S09 scans;
 sequence, relevant acen bounds, assembly or method changes do. Overall completed
 chromosomes appear above per-worker scanned-base progress; final assembly and
 integrity checks have explicit activity displays. `--s09-workers 1` is sequential.
-S09 produces tables only; S10 figure integration remains pending.
+S09 produces tables only; S10 consumes them for plotting.
+
+### CENP-B chromosome figures (S10)
+
+S10 reads S09 occurrence/summary tables and S03 cytobands, without reading FASTA
+or rescanning motifs. It preserves the original start-based histogram method:
+`(Start_Locus - 1) // analysis.bin_size_bp`, both strands as listed, zero bins,
+and `count * 1000000 / actual_bin_length`, including the final shorter bin.
+Histogram totals must agree with the S09 summary. Cytobands must be contiguous,
+non-overlapping, span the chromosome and have acen bounds agreeing with S09.
+
+Each selected chromosome, including chrM, has an individual figure. The original
+two-column (12 rows) and three-column (8 rows) overviews are produced only when
+all 24 nuclear chromosomes are present; chrM is excluded from overviews. Subsets
+produce individuals and an explicit overview-skip message. Zero-site chromosomes
+still have a plot. Original blue histograms, cytoband colors, acen boundaries,
+dimensions, axes and fonts are retained. The assembly in S09 determines titles;
+hg38/custom references are not labeled T2T/hs1.
+
+All S10 images use `outputs.dpi` and `outputs.formats` in input.json, just like
+the other requested figures. There is no separate CENP-B DPI field. PNG masters
+support requested PNG/JPG exports; JPG-only exports keep their internal PNGs
+without listing them as deliverables. The standalone plot CLI retains its old
+200-DPI default; pipeline rendering follows the saved run setting (default 600).
+
+The index `workspace/<run-id>/output/cenp_b_figures.json` (or the configured
+output folder) lists requested images through local/cache references. Individual
+names are `chr01_CENP_B_distribution.png` etc.; overview names are
+`CENP_B_all_nuclear_chromosomes.png` and
+`CENP_B_all_nuclear_chromosomes_3_columns.png`, with JPG equivalents when requested.
+
+Histogram data has a checkpoint independent of DPI/formats. Each individual,
+overview and JPEG derivative has its own checkpoint. Changing DPI redraws images
+without recounting; changing formats reuses PNG masters. Damaged units are
+rebuilt without repeating S09. Rendering is sequential because overview rasters
+can be large: at 600 DPI the two-column panel is 15600 x 24000 pixels. Generated
+image decoding uses a scoped pixel limit derived from the expected dimensions,
+then restores Pillow's normal policy. No global limit is disabled.
+
+The console shows measured counting progress, then overall completed image tasks
+above current preparation/render/save activity, followed by integrity checks.
+Image tasks count internal PNG masters and requested JPEG derivatives. Unknown
+drawing/save durations have activity text instead of invented percentages.
+Rerun the same `python main.py run <run-id>` after a stop; validated units remain
+reusable. The final index is published after all requested images validate.
 
 ### Configurable chromosome workers (S04/S05/S09)
 

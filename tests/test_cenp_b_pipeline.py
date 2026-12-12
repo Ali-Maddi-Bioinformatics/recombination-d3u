@@ -12,7 +12,7 @@ from unittest.mock import patch
 from recombination.analysis import cenp_b_analysis as scan, cenp_b_pipeline as cenp
 from recombination.config import run_config as rc
 from recombination.core.pipeline_runner import Runner, Context, atomic_json
-from recombination.core.pipeline_stages import reference_stages_for
+from tests.pipeline_scope import stages_through_s09 as reference_stages_for
 from recombination.core.artifact_refs import resolve_location
 from recombination.reference.reference_demo import create_demo
 from tests.test_cenp_b_analysis import HIT, REVERSE_HIT, brute_force
@@ -65,7 +65,7 @@ class CENPBPipelineTests(unittest.TestCase):
              patch.object(scan, "RUN_SITE_ANALYSIS", False):
             runner, events = self.run_pipeline(path)
         self.assertEqual(runner.state["stages"]["S09"]["state"], "completed")
-        self.assertEqual(runner.state["stages"]["S10"]["state"], "blocked")
+        self.assertEqual(runner.state["stages"]["S10"]["state"], "disabled")
         self.assertEqual(self.output(path)["chromosomes"], ["chr01", "chr02", "chrM"])
         context = Context(runner, next(s for s in reference_stages_for(rc.load_config(path), path.parent) if s.id == "S09"), "oracle")
         records = cenp.plan(context, rc.load_config(path))

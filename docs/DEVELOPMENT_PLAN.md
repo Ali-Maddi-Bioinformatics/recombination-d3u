@@ -4,6 +4,90 @@ For current functionality, inputs, outputs, and usage, see [README.md](../README
 For source locations, package imports and executable commands, see
 [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 
+## S10 owner acceptance and next milestone (2026-12-12)
+
+The owner approved all S10 code, tests and documentation for commit and reported
+manual testing on real data whose results appeared correct. This is owner-reported
+normal-path acceptance, separate from the 78 targeted automated checks below.
+No particular assembly, DPI, output format, panel selection, cache/recovery
+scenario or archived-baseline comparison is inferred from this report. The agent
+did not repeat real-data processing; this acceptance update changes documents only.
+
+M8 (S09 and S10) is now owner-approved. The next milestone is S11/M9: agree the
+final-deliverable contract, validate requested output tables/images and their
+references, prepare publication exports and provenance, and report final run
+status. Preserve the approved scientific methods; exclude colony and Empirical
+results from this article. Review S11 details before implementing it.
+
+Final end-to-end acceptance and comparison with relocated archived hs1 results
+remain to be addressed when the baseline is available. Independent DPI values
+per figure family remain future input-configuration work, without new fields in
+this version. Colony/Empirical reintroduction belongs to later work for the next
+article; continue on the current branch without a branch split.
+
+## S10 approved contract and implementation (2026-12-12)
+
+The owner approved implementation after the final review. Continue on the same
+branch, test only small fixtures and do not commit without separate approval.
+This approval supersedes the earlier S10 review gate recorded below.
+
+- Consume the validated S09 sites/summary and S03 cytobands. Never reopen FASTA
+  or rescan CENP-B for drawing, image repair or changing figure settings.
+- Preserve the current histogram method: (Start_Locus-1)//bin_size, both strands
+  as listed in S09, zero bins, actual final-bin width, sites/Mb density and exact
+  per-chromosome count reconciliation. Use analysis.bin_size_bp.
+- Preserve individual plots for every selected chromosome including chrM.
+  Produce the original 12x2 and 8x3 overview layouts only when all 24 nuclear
+  chromosomes are present; exclude chrM from both. Explain subset-panel skips.
+- Preserve current colors, cytobands/acen lines, axes, figure dimensions,
+  geometry, fonts, information boxes (three-column 13, two-column 15), natural
+  ordering and empty-site behavior. Render panels with the original drawing
+  functions rather than stitching individual rasters.
+- Correct fixed hs1 validation/titles using the canonical S09 assembly. Validate
+  coordinate/assembly consistency and retain existing strict cytoband checks.
+- Use outputs.dpi and outputs.formats from input.json for all S10 figures.
+  Do not add independent CENP-B DPI in this version. PNG masters support the
+  requested PNG/JPG exports; internal PNGs need not appear in JPG-only exports.
+- Cache/checkpoint histogram data independently of DPI/formats. Checkpoint each
+  individual, each overview and each JPG derivative independently. Changing DPI
+  rebuilds images, not histograms/scans; changing formats reuses PNG masters.
+  Follow current standard-default shared/private policy and content identities.
+- Render sequentially to bound simultaneous figure memory. Display overall
+  completed image tasks above current preparation/render/save activity; do not
+  invent percentages inside drawing or saving. Retain validated units after
+  interruption/failure; publish the final index after successful validation.
+- Small-data acceptance covers old numeric/visual parity, boundaries/short/zero
+  bins, chrM/subsets, assembly, formats/DPI, cache, targeted repair, interrupted
+  recovery and isolation from S09 scientific identities. Real-data acceptance
+  remains a separate owner step. S11 stays pending.
+
+Future input-configuration work: consider independent DPI values per figure
+family (e.g. Circos versus CENP-B individuals/overviews) if needed. This is a
+documented future option only; no new input fields or wizard questions now.
+
+S10 implementation evidence: eleven dedicated small-fixture tests plus existing
+CENP-B scanner/plot/S09, runner, worker-form, CLI and Circos-progress regressions
+passed (78 targeted checks in two successful batches). Tests include numeric
+histogram parity and an exact pixel comparison with the old individual renderer,
+both 24-chromosome overview layouts at low DPI, preserved 13/15 information fonts,
+PNG/JPG dimensions/DPI, wrong-assembly rejection, private/shared equivalence,
+DPI/format/bin invalidation, damaged individual/panel repair, interrupted and
+failed-save recovery, cleanup and disabled-index handling. S09 scientific modules
+are unchanged. Numeric tests explicitly stop before S10; dedicated S10/CLI tests
+execute the actual renderer at low DPI.
+
+At 600 DPI the existing two-column layout is 15600x24000 pixels, exceeding
+Pillow's default pixel threshold. S10 scopes decoding to expected generated-image
+dimensions and restores the original limit; it does not globally disable image
+limits. This policy was tested without allocating full-size overview rasters.
+Shared-image eligibility was exercised at low DPI using a test-only default-DPI
+patch; production eligibility still requires the configured default 600 DPI.
+No real genome scan/download or full-resolution real-data rendering was run.
+Normal execution now completes S00-S10 and stops at pending S11 with exit 3.
+The owner subsequently approved S10 and reported a successful manual real-data
+test, and explicitly authorized its implementation commit (see the acceptance
+entry above). Exact full-resolution parameters are not inferred from that report.
+
 ## S09 owner acceptance and remaining stages (2026-12-12)
 
 The owner approved all S09 implementation, tests and documentation for commit
@@ -820,8 +904,8 @@ M1/M2 are accepted. M3 is implemented; small-data checks pass and full-data
 acceptance remains pending as recorded above;
 M4 is implemented with focused small-data checks under the contract above;
 M5 preservation and same-branch policy are agreed; S06 is implemented and
-owner-approved, S07 and S08 are implemented and owner-approved. S09 is now
-implemented under the approved contract below; S10 and S11 remain pending.
+owner-approved, S07-S10 are implemented and owner-approved. S10 has small-data
+validation and owner-reported manual real-data acceptance. S11 remains pending.
 The later owner decision requires colony code to be
 commented and preserved, superseding removal wording in the original draft.
 Each milestone is reviewed and approved separately; commits and branch
@@ -909,7 +993,7 @@ the interactive save; standalone validation still reports its final notes.
 | M5 (preservation policy agreed) | Preserve source/data evidence on the current branch; no branch split; comment colony dependencies during downstream integration | Source/data inventory reviewed; old hs1 baseline relocated by owner; final scientific comparison deferred |
 | M6 (S06 and S07 implemented and owner-approved) | Shared binning and Poisson-only D3U statistics (S06-S07); preserve approved legacy rules; comment colony/Empirical work | Small legacy-oracle, boundary, peak/annotation/BH, cache, invalidation and recovery checks; full archived hs1 comparison deferred |
 | M7 (S08 implemented and owner-approved) | D3U visualization using S06 values, legacy appearance, individual images and six-cell panel | Small numeric/render/cache/recovery tests, synthetic visual review and owner-reported successful manual individual/panel acceptance; archived hs1 parity deferred |
-| M8 (S09 implemented and owner-approved; manual real-data acceptance reported; S10 pending) | Integrate the approved independent CENP-B scan, then saved-table plotting | Small-data scientific parity, atomic chromosome checkpoints, worker/cache equivalence and recovery; owner reports a successful real-data S09 test; S10 redraw acceptance remains separate |
+| M8 (S09/S10 implemented and owner-approved; manual real-data acceptance reported) | Integrate the approved independent CENP-B scan and saved-table plotting | Small-data scientific/visual parity, image recovery, DPI/format isolation and cache checks; owner reports successful manual real-data testing of S09 and S10; archived hs1 comparison remains deferred |
 | M9 | Legacy result compatibility, publication exports, provenance, and user-run acceptance (S11) | Manuscript exports contain no colony results; accepted legacy data remain intact; full-data execution requires separate authorization |
 | M10 (later) | Reintegrate preserved colony feature against the accepted shared D3U interfaces | Explicit additive feature commits, compatibility checks, and separate colony deliverables before merge |
 

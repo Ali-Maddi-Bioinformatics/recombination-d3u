@@ -22,6 +22,8 @@ def configuration_stage(context, config):
 
 
 def default_stages():
+    from recombination.analysis.cenp_b_figures import build_figures as build_cenp_figures, finish_figures as finish_cenp_figures, settings as cenp_figure_settings
+    from recombination.core.cenp_b_plot_progress import report_figures as report_cenp_figures
     from recombination.analysis.cenp_b_pipeline import build_candidates, finish_candidates, settings as cenp_settings
     from recombination.core.cenp_b_progress import report_candidates
     from recombination.core.cenp_b_execution import execute_candidates
@@ -73,8 +75,9 @@ def default_stages():
               version="m8-cenp-b-1", settings=cenp_settings, handler=build_candidates,
               finalize=finish_candidates, content_units=True, reporting=report_candidates, executor=execute_candidates),
         Stage("S10", "Render CENP-B figures", ("S09", "S03"), enabled=cenp,
-              settings=lambda c: {"formats": c["outputs"]["formats"], "dpi": c["outputs"]["dpi"]},
-              unavailable="Optional CENP-B figure integration is pending (S10, M8)."),
+              version="m8-cenp-b-figures-1", settings=cenp_figure_settings,
+              handler=build_cenp_figures, finalize=finish_cenp_figures,
+              content_units=True, reporting=report_cenp_figures),
     ]
     # Required branches depend on requested results; disabled work cannot block export.
     stages.append(Stage("S11", "Validate and export requested deliverables", (),
@@ -109,6 +112,7 @@ def reference_stages_for(config, root):
     from recombination.analysis.d3u_statistics import shared_policy as statistics_policy, hide_disabled_statistics
     from recombination.analysis.d3u_circos import shared_policy as figure_policy, hide_disabled_figures
     from recombination.analysis.cenp_b_pipeline import shared_policy as cenp_policy, hide_disabled_candidates
+    from recombination.analysis.cenp_b_figures import shared_policy as cenp_figure_policy, hide_disabled_figures as hide_disabled_cenp_figures
     from recombination.analysis.d3u_pipeline import hide_unrequested_exports
     def finish_configuration(context, config, receipt):
         hide_unrequested_exports(context, config, receipt)
@@ -116,11 +120,13 @@ def reference_stages_for(config, root):
         hide_disabled_statistics(context, config, receipt)
         hide_disabled_figures(context, config, receipt)
         hide_disabled_candidates(context, config, receipt)
+        hide_disabled_cenp_figures(context, config, receipt)
     stages[0] = replace(stages[0], finalize=finish_configuration)
     stages[6] = replace(stages[6], shared=lambda c: shared_policy(c, root))
     stages[7] = replace(stages[7], shared=lambda c: statistics_policy(c, root))
     stages[8] = replace(stages[8], shared=lambda c: figure_policy(c, root))
     stages[9] = replace(stages[9], shared=lambda c: cenp_policy(c, root))
+    stages[10] = replace(stages[10], shared=lambda c: cenp_figure_policy(c, root))
     stages[1] = replace(stages[1], inputs=lambda c: local_inputs(c, root, ("source",)))
     stages[3] = replace(stages[3], inputs=lambda c: local_inputs(c, root, ("chromosome_sizes", "cytobands")))
     for index in (1, 2, 3, 4, 5):

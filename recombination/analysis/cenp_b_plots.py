@@ -88,7 +88,7 @@ def check_plotting_dependencies():
                            "Install matplotlib, or run the analysis with --no-figures.") from error
 
 
-def read_chromosomes(path):
+def read_chromosomes(path, assembly="hs1"):
     result = {}
     with Path(path).open(encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
@@ -101,8 +101,8 @@ def read_chromosomes(path):
             length, count = int(row["Chromosome_Length"]), int(row["Total_Sites"])
             if name in result or length <= 0 or count < 0:
                 raise ValueError("Invalid or duplicate chromosome summary: %s" % name)
-            if row.get("Assembly", "hs1") != "hs1":
-                raise ValueError("Expected hs1 assembly in chromosome summary: %s" % name)
+            if row.get("Assembly", "hs1") != assembly:
+                raise ValueError("Assembly differs from the selected reference in chromosome summary: %s" % name)
             if row.get("Coordinate_System", "1-based inclusive") != "1-based inclusive":
                 raise ValueError("Expected 1-based inclusive summary coordinates")
             start, end = row["Centromere_Start_Locus"].strip(), row["Centromere_End_Locus"].strip()
@@ -158,7 +158,7 @@ def read_cytobands(path, chromosomes):
     return result
 
 
-def read_histograms(path, chromosomes, bin_size=DEFAULT_BIN_SIZE):
+def read_histograms(path, chromosomes, bin_size=DEFAULT_BIN_SIZE, *, progress=None, assembly=None):
     """Stream the occurrence CSV once; retain only per-bin counts in memory."""
     if not isinstance(bin_size, int) or bin_size < 1:
         raise ValueError("Histogram bin size must be a positive integer in bp")
@@ -166,11 +166,16 @@ def read_histograms(path, chromosomes, bin_size=DEFAULT_BIN_SIZE):
     for name, chromosome in chromosomes.items():
         edges = list(range(0, chromosome.length, bin_size)) + [chromosome.length]
         histograms[name] = Histogram(edges, [0] * (len(edges) - 1), [])
+    total, completed = sum(c.total_sites for c in chromosomes.values()), 0
+    if progress:
+        progress("Counted CENP-B sites", 0, total, "sites", True)
     with Path(path).open(encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
         if not {"Chromosome_Name", "Start_Locus", "End_Locus"}.issubset(reader.fieldnames or []):
             raise ValueError("Missing required columns in CENP-B sites CSV")
         for row in reader:
+            if assembly is not None and row.get("Assembly") != assembly:
+                raise ValueError("Sites and summary assemblies differ")
             name = _chromosome_name(row["Chromosome_Name"])
             if name not in chromosomes:
                 raise ValueError("Sites CSV contains a chromosome absent from summary: %s" % name)
@@ -180,12 +185,17 @@ def read_histograms(path, chromosomes, bin_size=DEFAULT_BIN_SIZE):
             if row.get("Coordinate_System", "1-based inclusive") != "1-based inclusive":
                 raise ValueError("Expected 1-based inclusive site coordinates")
             histograms[name].counts[(start - 1) // bin_size] += 1
+            completed += 1
+            if progress and completed % 4096 == 0:
+                progress("Counted CENP-B sites", completed, total, "sites")
     for name, histogram in histograms.items():
         if sum(histogram.counts) != chromosomes[name].total_sites:
             raise ValueError("Site count differs between occurrence CSV and summary for %s" % name)
         histogram.density_per_mb = [count * 1_000_000 / (right - left)
                                     for count, left, right in zip(histogram.counts, histogram.edges,
                                                                   histogram.edges[1:])]
+    if progress:
+        progress("Counted CENP-B sites", completed, total, "sites", True)
     return histograms
 
 
@@ -239,7 +249,12 @@ def _chromosome_outline_path(chromosome):
     return DrawingPath(vertices, codes)
 
 
-def create_chromosome_figure(chromosome, bands, histogram, bin_size=DEFAULT_BIN_SIZE, dpi=200):
+def assembly_label(assembly):
+    return {"hs1": "T2T / hs1", "hg38": "GRCh38 / hg38"}.get(assembly, assembly)
+
+
+def create_chromosome_figure(chromosome, bands, histogram, bin_size=DEFAULT_BIN_SIZE, dpi=200,
+                              *, assembly="hs1"):
     """Return a headless Matplotlib figure with two aligned genomic tracks."""
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
@@ -249,7 +264,7 @@ def create_chromosome_figure(chromosome, bands, histogram, bin_size=DEFAULT_BIN_
     grid = figure.add_gridspec(2, 1, height_ratios=(0.8, 4), hspace=0.06)
     ideogram = figure.add_subplot(grid[0])
     distribution = figure.add_subplot(grid[1], sharex=ideogram)
-    figure.suptitle("CENP-B motif distribution | %s | T2T / hs1" % chromosome.name,
+    figure.suptitle("CENP-B motif distribution | %s | %s" % (chromosome.name, assembly_label(assembly)),
                    fontsize=16, fontweight="bold", color="#22354a")
     _draw_chromosome_panel(ideogram, distribution, chromosome, bands, histogram, bin_size)
     return figure
@@ -350,7 +365,7 @@ def _draw_chromosome_panel(ideogram, distribution, chromosome, bands, histogram,
 
 
 def create_combined_chromosome_figure(chromosomes, bands, histograms, bin_size=DEFAULT_BIN_SIZE, dpi=200,
-                                      columns=2):
+                                      columns=2, *, assembly="hs1"):
     """Row-major nuclear chromosomes, with unchanged styling in either layout."""
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
@@ -364,8 +379,8 @@ def create_combined_chromosome_figure(chromosomes, bands, histograms, bin_size=D
     rows = len(NUCLEAR_CHROMOSOMES) // columns
     figure = Figure(figsize=(26, 40 if columns == 2 else 28), dpi=dpi, facecolor="white")
     FigureCanvasAgg(figure)
-    figure.suptitle("CENP-B motif distribution | 24 nuclear chromosomes | T2T / hs1\n"
-                   "Bin size: %s bp" % format(bin_size, ","), fontsize=26, fontweight="bold",
+    figure.suptitle("CENP-B motif distribution | 24 nuclear chromosomes | %s\n"
+                   "Bin size: %s bp" % (assembly_label(assembly), format(bin_size, ",")), fontsize=26, fontweight="bold",
                    color="#22354a", y=0.992)
     grid = figure.add_gridspec(rows, columns, left=0.065, right=0.985, bottom=0.07,
                                top=0.96 if columns == 2 else 0.945,

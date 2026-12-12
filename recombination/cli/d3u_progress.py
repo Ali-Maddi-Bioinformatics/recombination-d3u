@@ -32,6 +32,13 @@ class D3UConsole:
             elif final and status != "COMPLETED" and batch["current"]:
                 rows.append("Stopped at %s: %d / %d files verified" %
                             (batch["current"], batch["file_done"], batch["file_total"]))
+        elif phase in {"cenp_histograms", "cenp_images"}:
+            if phase == "cenp_histograms":
+                rows = [self.bar("Counted CENP-B sites", batch["done"], batch["total"], "sites", status)
+                        if batch["total"] else "CENP-B histograms | No sites; preserving zero bins"]
+            else:
+                rows = [self.bar("Completed CENP-B image tasks", batch["done"], batch["total"], "tasks", status)]
+            rows.append(batch["current"] + " — " + batch["detail"] + ((" | " + status) if final else ""))
         elif phase == "figures":
             sectors = batch.get("activity", "sectors") == "sectors" and batch["sub_done"] < batch["sub_total"]
             rows = [self.bar("Completed Circos figures", batch["done"], batch["total"], "figures", status),
@@ -117,7 +124,7 @@ class D3UConsole:
             return False  # Never hide corruption, lock waits, warnings or errors.
         if action == "D3U_START":
             candidates = batch["shared_candidates"] + batch["private_candidates"]
-            label = "figure" if stage == "S08" else "chromosome"
+            label = batch.get("preflight_label", "figure" if stage == "S08" else "chromosome")
             print("%s | Cache preflight: %d / %d %s candidates (%d shared, %d private); "
                   "%d missing. Validation precedes reuse." %
                   (stage, candidates, batch["chromosomes"], label, batch["shared_candidates"],
@@ -135,6 +142,8 @@ class D3UConsole:
         rendering_started = (stage == "S08" and batch["phase"] == "figures"
                              and batch.get("activity") == "rendering" and self.previous is not None
                              and self.previous["d3u_batch"].get("activity") != "rendering")
+        rendering_started = rendering_started or (stage == "S10" and action == "PROGRESS"
+                                                   and event.get("reason") == "Rendering and saving CENP-B image")
         if action in ("D3U_START", "D3U_TASK") or changed or final or rendering_started or stamp - self.last >= 2:
             self.render(event, final=final)
             self.last = stamp

@@ -186,7 +186,7 @@ class D3UProgress:
             self.emit()
 
     def verify(self):
-        analysis = "CENP-B" if self.stage == "S09" else "D3U"
+        analysis = "CENP-B" if self.stage in {"S09", "S10"} else "D3U"
         self.phase, self.current, self.detail = "integrity", "", ""
         self.emit("D3U_PHASE")
         for name, artifacts in self.groups:

@@ -16,3 +16,8 @@ def stages_through_s07(config, root):
 def stages_through_s08(config, root):
     return [replace(stage, enabled=lambda config: False) if stage.id in {"S09", "S10"} else stage
             for stage in reference_stages_for(config, root)]
+
+
+def stages_through_s09(config, root):
+    return [replace(stage, enabled=lambda config: False) if stage.id == "S10" else stage
+            for stage in reference_stages_for(config, root)]
