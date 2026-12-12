@@ -33,9 +33,22 @@ class D3UConsole:
                 rows.append("Stopped at %s: %d / %d files verified" %
                             (batch["current"], batch["file_done"], batch["file_total"]))
         elif phase == "final_results":
-            rows = [self.bar("Validated requested deliverables", batch["done"], batch["total"], "files", status)
+            label = "Verified final deliverable integrity" if batch["current"] == "Final integrity verification" else "Validated requested deliverables"
+            rows = [self.bar(label, batch["done"], batch["total"], "files", status)
                     if batch["total"] else "Preparing final deliverable selection"]
             rows.append(batch["current"] + " — " + batch["detail"] + ((" | " + status) if final else ""))
+            if batch.get("workers"):
+                rows = rows[:1]
+                limit = max(1, (shutil.get_terminal_size().lines - 7) // 2) if sys.stdout.isatty() else len(batch["workers"])
+                for worker in batch["workers"][:limit]:
+                    rows.append("Worker %d — %s | %s" % (worker["slot"], worker["file"], worker["status"].upper()))
+                    detail = worker["detail"]
+                    if worker.get("unit") == "bytes" and worker.get("total"):
+                        detail += " | %s %.1f / %.1f MiB (%.1f%%)" % (ui.progress_bar(worker["done"], worker["total"]),
+                            worker["done"] / 1048576, worker["total"] / 1048576, 100 * worker["done"] / worker["total"])
+                    rows.append("  " + detail)
+                if limit < len(batch["workers"]):
+                    rows.append("%d additional workers; details in events.jsonl" % (len(batch["workers"]) - limit))
         elif phase in {"cenp_histograms", "cenp_images"}:
             if phase == "cenp_histograms":
                 rows = [self.bar("Counted CENP-B sites", batch["done"], batch["total"], "sites", status)
@@ -120,6 +133,10 @@ class D3UConsole:
             self.close()
             return False
         action, stage = event["action"], event["stage_id"]
+        if stage == "S11" and action == "WORKER_PLAN":
+            self.close()
+            print("S11 | CPU logical: %d; configured limit: %d; active workers: %d" %
+                  (event["cpu_count"], event["configured_workers"], event["active_workers"]), flush=True)
         hidden = {"PROGRESS", "CACHE_HIT", "CACHE_MISS", "CACHE_SAVE",
                   "UNIT_START", "UNIT_DONE", "UNIT_SKIP", "D3U_UPDATE", "WORKER_MAP_REGISTERED",
                   "WORKER_FAILED", "WORKER_INTERRUPTED", "WORKER_PLAN"}

@@ -25,6 +25,7 @@ recombination/                  # Importable application package
     final_results.py            # S11 index, English guide, provenance and common publication
     deliverable_validation.py   # Registered-output selection, schemas and integrity
     result_progress.py          # Grouped S11 validation and report activity
+    result_execution.py         # Bounded per-file S11 workers and final integrity guard
     progress_lifecycle.py        # Final activity updates, failure and cancellation
     chromosome_progress.py      # Aggregate reporting around durable checkpoints
     d3u_progress.py             # M4 preflight, progress counters and final verification

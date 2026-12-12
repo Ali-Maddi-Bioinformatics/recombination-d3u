@@ -28,7 +28,7 @@ MOTIFS = ["(%s)3" % core for core in
           ("AC", "CA", "AG", "GA", "AT", "TA", "CG", "GC", "CT", "TC", "GT", "TG")]
 CHROMOSOMES = ["chr%d" % number for number in range(1, 23)] + ["chrX", "chrY", "chrM"]
 PARALLEL_STAGES = {"S04": "D3U occurrence extraction", "S05": "D3U maps and summaries",
-                   "S09": "CENP-B candidate search"}
+                   "S09": "CENP-B candidate search", "S11": "Final output validation"}
 
 
 class ConfigError(ValueError):

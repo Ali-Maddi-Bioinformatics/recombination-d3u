@@ -110,6 +110,7 @@ def main(argv=None):
     init.add_argument("--s04-workers", type=int, help="Save an initial S04 worker limit.")
     init.add_argument("--s05-workers", type=int, help="Save an initial S05 worker limit.")
     init.add_argument("--s09-workers", type=int, help="Save an initial S09 worker limit.")
+    init.add_argument("--s11-workers", type=int, help="Save an initial S11 validation worker limit.")
     init.add_argument("--color", choices=("auto", "always", "never"), default=None, dest="init_color",
                       help="Console colors: auto, always, or never.")
     validate = commands.add_parser("validate", help="Validate without prompting or writing files.")
@@ -118,10 +119,11 @@ def main(argv=None):
     run.add_argument("run_id", help="Existing run ID inside the configured workspace.")
     run.add_argument("--verify-inputs", action="store_true",
                      help="Rehash local inputs and shared-cache objects instead of trusting unchanged metadata.")
-    run.add_argument("--workers", type=int, help="Run-only S04/S05 worker ceiling; 1 selects sequential execution.")
+    run.add_argument("--workers", type=int, help="Run-only ceiling for parallel stages; 1 selects sequential execution.")
     run.add_argument("--s04-workers", type=int, help="Run-only S04 worker limit (within --workers/config ceiling).")
     run.add_argument("--s05-workers", type=int, help="Run-only S05 worker limit (within --workers/config ceiling).")
     run.add_argument("--s09-workers", type=int, help="Run-only S09 worker limit (within --workers/config ceiling).")
+    run.add_argument("--s11-workers", type=int, help="Run-only S11 validation limit (within --workers/config ceiling).")
     cache = commands.add_parser("cache", help="Inspect the workspace shared cache without modifying artifacts.")
     cache.add_argument("action", choices=("status",))
     args = parser.parse_args(argv)
@@ -155,7 +157,7 @@ def main(argv=None):
             return path
         if args.command == "init":
             initial_workers = {"max_workers": args.workers, "S04": args.s04_workers, "S05": args.s05_workers,
-                               "S09": args.s09_workers}
+                               "S09": args.s09_workers, "S11": args.s11_workers}
             if args.demo:
                 from recombination.reference.reference_demo import create_demo
                 config, path = create_demo(workspace, execution_defaults=initial_workers)
@@ -250,7 +252,7 @@ def main(argv=None):
                 return Runner(path, lambda c: reference_stages_for(c, path.parent), on_event=show,
                               verify_inputs=args.verify_inputs, execution_overrides={
                                   "max_workers": args.workers, "S04": args.s04_workers,
-                                  "S05": args.s05_workers, "S09": args.s09_workers}).run()
+                                  "S05": args.s05_workers, "S09": args.s09_workers, "S11": args.s11_workers}).run()
             except KeyboardInterrupt:
                 ui.warning("Pipeline interrupted. Saved settings and validated checkpoints are retained; rerun the same command.")
                 return 130

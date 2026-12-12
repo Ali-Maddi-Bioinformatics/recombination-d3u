@@ -4,6 +4,35 @@ For current functionality, inputs, outputs, and usage, see [README.md](../README
 For source locations, package imports and executable commands, see
 [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 
+## S11 parallel file-validation follow-up (owner-approved for commit)
+
+The owner requested that final-stage file checks use the worker count already
+configured in input.json. Independent S11 validation and the final integrity
+guard now use the existing bounded spawn pool. The stage inherits max_workers;
+optional stage_workers.S11, init/run --s11-workers and the interactive stage-limit
+questions follow the existing worker configuration policy. Effective concurrency
+is capped by the global ceiling, available CPUs and file count. A limit of one
+uses the original in-process path. No new RAM cap is introduced.
+
+Keep file-check recipes and scientific-stage identities unchanged. Each worker
+checks one file and commits only its private validation note. The parent verifies
+the receipt, preserves the producer's output ordering, and alone writes logs/run
+state and console rows. Final report generation/publication remain sequential.
+Completed checks survive interruption/failure; the parallel final integrity
+guard also runs on whole-S11 reuse. Measured hashing can show byte progress;
+schema checks remain activity text. Validate only small synthetic data, retain
+the same branch and do not commit this follow-up without owner approval.
+
+Validation evidence: 50 small-data checks passed, covering all file types in
+serial/parallel order, saved and transient worker ceilings, CLI/interactive setup,
+per-file receipt preservation across worker changes, worker failure/interruption,
+whole-stage reuse with a parallel final guard, missing-file rejection during that
+guard, and existing S11/runner regressions. Real-genome throughput and peak RAM
+were not benchmarked. Startup/disk contention can dominate small or cached files;
+no linear speedup is claimed. The owner subsequently approved these changes and
+explicitly authorized their commit. Real-data performance acceptance remains
+separate; no manual benchmark result was supplied with that authorization.
+
 ## S11 implementation status (owner-approved for commit; manual acceptance pending)
 
 The approved S11 contract was recorded first in independent roadmap commit

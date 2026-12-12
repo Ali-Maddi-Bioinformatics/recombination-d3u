@@ -24,6 +24,7 @@ def configuration_stage(context, config):
 def default_stages():
     from recombination.core.final_results import build_results, finish_results, settings as result_settings, runtime_settings as result_runtime
     from recombination.core.result_progress import report_results
+    from recombination.core.result_execution import execute_results
     from recombination.analysis.cenp_b_figures import build_figures as build_cenp_figures, finish_figures as finish_cenp_figures, settings as cenp_figure_settings
     from recombination.core.cenp_b_plot_progress import report_figures as report_cenp_figures
     from recombination.analysis.cenp_b_pipeline import build_candidates, finish_candidates, settings as cenp_settings
@@ -84,7 +85,8 @@ def default_stages():
     # Required branches depend on requested results; disabled work cannot block export.
     stages.append(Stage("S11", "Validate and export requested deliverables", (),
                         version="m9-final-results-1", settings=result_settings, handler=build_results,
-                        finalize=finish_results, content_units=True, runtime_settings=result_runtime, reporting=report_results))
+                        finalize=finish_results, content_units=True, runtime_settings=result_runtime,
+                        reporting=report_results, executor=execute_results))
     return stages
 
 

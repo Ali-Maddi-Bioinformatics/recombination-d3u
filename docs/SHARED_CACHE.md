@@ -77,6 +77,14 @@ Changing run-only workers or report settings invalidates S11, not scientific
 stage identities. A common receipt plus completed S11 state determines current
 success; partially published or old public documents alone are not sufficient.
 
+S11 independent file checks and its final integrity guard can run in bounded
+spawn workers using the configured global/S11 ceiling. Per-file validation recipes
+are unchanged by scheduling, so existing complete notes remain reusable. Children
+write only their independent private unit receipts and cache screening hints under
+existing rules; the parent owns run state, ordering, logs and final publication.
+The integrity guard remains active on whole-S11 reuse. No scientific validators,
+hash policy, cache payloads or scientific-stage identities change for this feature.
+
 Windows screening-record writes are best effort only for sharing/access-denied
 errors 5/32/33. Concurrent readers/writers of the same optional verified-metadata
 hint can otherwise cause `os.replace` to fail. The checksum has already been
@@ -94,7 +102,7 @@ a final aggregate pass verifies registered checkpoint groups under the same
 metadata/hash policy. Shared bundle validation is performed once per group;
 duplicate full CSV hashing is not introduced for display purposes.
 
-S04/S05/S09 worker limits are execution-only configuration; changing them does not
+S04/S05/S09/S11 worker limits are execution-only configuration; changing them does not
 invalidate scientific results. Spawn workers commit independent chromosome units
 under the same existing cache/blob locks or private completion receipts. They do
 not write the run state or event log. The parent verifies durable unit metadata,

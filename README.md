@@ -967,6 +967,21 @@ Changing only worker ceilings refreshes the final report without scientific
 recomputation or modifying input.json. D3U and CENP-B coordinate conventions are
 documented separately; BH is described as correction of the D3U Poisson family.
 
+S11 file validation and the final integrity guard use bounded spawn workers,
+inheriting `execution.max_workers` from input.json. Optional
+`execution.stage_workers.S11` or run-only `--s11-workers` supplies a lower
+stage ceiling; concurrency is also bounded by available CPUs and file count.
+`--s11-workers 1` keeps validation in the parent process. The guard remains
+parallel even when the complete S11 report checkpoint is reused. Report/index
+generation and final publication stay sequential. Each file retains its existing
+validation-note identity across worker-count changes, and completed notes survive
+worker failure or interruption. Only metadata crosses process boundaries.
+The parent maintains stable result ordering, checkpoint accounting and a single
+console display, with overall files above per-worker activity. Byte percentages
+appear only for measured hashing; schema checks show activity without invented
+percentages. Actual speedup depends on file size, disk throughput and cache reuse;
+worker startup can dominate tiny files.
+
 Index/guide are prepared in checkpoints and validated as one publication bundle.
 The S11 completion receipt covers both. Public copies are atomically replaced
 one file at a time; the filesystem does not offer a two-file atomic replacement.
@@ -980,9 +995,9 @@ their producers during traversal. A successful full run exits `0`; failure is
 The index is workspace-dependent. Moving it alone does not move shared results;
 a portable copied export bundle is separate future functionality.
 
-### Configurable chromosome workers (S04/S05/S09)
+### Configurable workers (S04/S05/S09/S11)
 
-S04, the per-chromosome part of S05 and S09 default to available logical CPUs minus
+S04, the per-chromosome part of S05, S09 and per-file S11 checks default to available logical CPUs minus
 one, with a minimum of one worker; S03 remains
 sequential. The stage graph still runs in order. Workers do not create nested
 worker pools. S05 integrated tables remain sequential and preserve configured
@@ -1003,14 +1018,14 @@ values remain unchanged when moving between machines. For example:
 For example, set `max_workers` to 4 and `stage_workers` to `{"S04": 4, "S05": 2}`
 for different stage limits. `1` selects the original in-process sequential path.
 Actual concurrency is capped by the global ceiling, stage limit, available logical
-CPUs/CPU affinity and number of selected chromosomes. Only S04/S05/S09 overrides are
+CPUs/CPU affinity and number of selected chromosomes/files. Only S04/S05/S09/S11 overrides are
 currently accepted. Scheduling settings do not enter scientific cache signatures.
 
 During `init --interactive` (or the initial guided menu), the execution section
 appears after the run title. It asks for the global maximum (default: available
 logical CPUs minus one, minimum 1), then
 whether to set separate stage limits (default: No). Choosing Yes asks for every
-currently parallel stage: S04, S05 and S09. Each stage defaults to the global maximum
+currently parallel stage: S04, S05, S09 and S11. Each stage defaults to the global maximum
 unless a saved initial override was supplied; the form rejects values above the
 global ceiling. Enter accepts the displayed default, and 1 selects sequential
 execution. The review shows these settings before saving them in `input.json`.
@@ -1021,7 +1036,7 @@ editable defaults. They also work with the tiny `--demo` fixture:
 
 ```bash
 python main.py init --interactive
-python main.py init --workers 4 --s04-workers 4 --s05-workers 2 --s09-workers 2
+python main.py init --workers 4 --s04-workers 4 --s05-workers 2 --s09-workers 2 --s11-workers 4
 python main.py init --demo --workers 1
 ```
 
@@ -1029,7 +1044,7 @@ Run-only CLI overrides leave `input.json` unchanged:
 
 ```bash
 python main.py run <run-id> --workers 1
-python main.py run <run-id> --workers 4 --s04-workers 4 --s05-workers 2 --s09-workers 2
+python main.py run <run-id> --workers 4 --s04-workers 4 --s05-workers 2 --s09-workers 2 --s11-workers 4
 ```
 
 The saved execution block applies again on launches without these flags. Runtime

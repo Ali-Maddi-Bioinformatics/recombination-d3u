@@ -136,31 +136,36 @@ def report_text(data):
     return "\n".join(lines) + "\n"
 
 
+def validation_recipe(entry):
+    # Keep the existing per-file identity across scheduling changes.
+    return {"role": "final-output-check", "entry": entry, "contract": CONTRACT,
+            "validator": method_id()["validation"]}
+
+
+def validate_entry(context, config, entry):
+    path = validation.integrity(context, entry)
+    recipe = validation_recipe(entry)
+    def produce(folder):
+        context.progress("Checking schema: " + entry["name"], force=True)
+        try:
+            result = validation.validate_format(context, config, entry, path)
+        except StageError:
+            raise
+        except (OSError, ValueError, KeyError, TypeError):
+            raise StageError("S11 schema/format validation failed: " + entry["name"]) from None
+        atomic_json(folder / "validation.json", {"recipe": recipe, **result})
+        return ["validation.json"]
+    def valid(paths):
+        if len(paths) != 1:
+            return False
+        result = read_json(paths[0])
+        return result.get("recipe") == recipe and type(result.get("empty")) is bool
+    paths = checkpoint(context, "validate-" + entry["id"], recipe, produce, valid)
+    return {**entry, "empty": read_json(paths[0])["empty"]}
+
+
 def build_results(context, config):
-    entries, notes = validation.select(context, config)
-    validated = []
-    context.progress("Validated requested deliverables", 0, len(entries), "files", True)
-    for number, entry in enumerate(entries, 1):
-        path = validation.integrity(context, entry)
-        recipe = {"role": "final-output-check", "entry": entry, "contract": CONTRACT,
-                  "validator": method_id()["validation"]}
-        def produce(folder):
-            try:
-                result = validation.validate_format(context, config, entry, path)
-            except StageError:
-                raise
-            except (OSError, ValueError, KeyError, TypeError):
-                raise StageError("S11 schema/format validation failed: " + entry["name"]) from None
-            atomic_json(folder / "validation.json", {"recipe": recipe, **result})
-            return ["validation.json"]
-        def valid(paths):
-            if len(paths) != 1:
-                return False
-            result = read_json(paths[0])
-            return result.get("recipe") == recipe and type(result.get("empty")) is bool
-        paths = checkpoint(context, "validate-" + entry["id"], recipe, produce, valid)
-        validated.append({**entry, "empty": read_json(paths[0])["empty"]})
-        context.progress("Validated requested deliverables", number, len(entries), "files", True)
+    validated, notes = context.validation_results
     if any(e["producer_stage"] == "S07" and e["family"] == "significant" and e["empty"] for e in validated):
         notes.append("No significant Poisson peaks at the requested threshold; the header-only table is valid.")
     data = {"contract": CONTRACT, "run_id": config["run"]["id"], "status": "validated_deliverables",
@@ -200,8 +205,8 @@ def finish_results(context, config, receipt):
         raise StageError("S11 final selection disagrees with current registered outputs.")
     # Also run on full-stage reuse; a cached S11 receipt cannot hide changed
     # scientific outputs between the upstream check and final publication.
-    for entry in entries:
-        validation.integrity(context, entry)
+    from recombination.core.result_execution import verify_outputs
+    verify_outputs(context, config, entries)
     text = runner.resolve_artifact(artifacts["README_Results.txt"]).read_text(encoding="utf-8")
     if data["publication"]["signature"] != context.signature or text != report_text(data):
         raise StageError("S11 report and index do not share the expected publication identity.")
