@@ -4,6 +4,11 @@ All paths below are relative to the repository root. See [README](../README.md)
 for usage and scientific behavior, and [development plan](DEVELOPMENT_PLAN.md)
 for milestone status and future work.
 
+The current S00-S11 pipeline is implemented and owner-approved, with reported
+normal-path real-data acceptance. Source layout documentation describes the
+current application; archived-result comparison and optional portable export
+remain separate from that acceptance.
+
 ```text
 main.py                         # Simple CLI entry point; kept for IDE use
 README.md                       # Application and scientific documentation

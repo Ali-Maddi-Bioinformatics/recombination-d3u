@@ -156,14 +156,16 @@ The exact Python version is not declared. A current Python 3 environment and the
 - `Pillow`
 - `scipy` (optional; used for the Poisson survival function when available)
 
-An unpinned environment can be created with:
+The repository provides pinned server package versions in `requirements-server.txt`:
 
 ```bash
 python -m venv .venv
-python -m pip install pandas numpy tqdm matplotlib pycirclize Pillow scipy
+python -m pip install -r requirements-server.txt
 ```
 
-Activate the environment using the command appropriate for the operating system. Because versions are not pinned, exact numerical and plotting reproducibility across future package releases is not guaranteed.
+Activate the environment using the command appropriate for the operating system.
+Record the Python version and platform when comparing results; package pins
+alone do not guarantee identical rendering across platforms.
 
 ## Input data
 
@@ -501,6 +503,12 @@ With S11 integrated, a valid requested run completes S00-S11 and returns `0`.
 Subsequent invocations reuse valid scientific artifacts and final checkpoints.
 Exit `3` still indicates a missing prerequisite; it does not itself mean failure.
 S09 requires valid nuclear acen annotations.
+
+The S00-S11 implementation, including S11 multiprocessing, is complete and
+owner-approved. The owner reports testing the current pipeline on real data with
+apparently correct results and no observed issue. This manual normal-path report
+is separate from automated fixture tests and the deferred comparison with
+archived hs1 outputs. No measured real-data speedup or peak RAM is claimed.
 Existing setup/validation flags keep
 their earlier behavior; `--run` does not launch the stage runner.
 
@@ -663,8 +671,9 @@ rescan. New BH statistics excluding colony tests belong to M6, not this mileston
 python -m unittest tests.test_d3u_pipeline tests.test_d3u_progress tests.test_parallel_execution -v
 ```
 
-M4 acceptance uses only tiny fixtures, including an actual legacy-process oracle;
-no full-genome D3U acceptance run is implied. Multiprocessing leaves the existing
+Automated M4 acceptance uses tiny fixtures, including an actual legacy-process oracle;
+the owner separately reported successful real-data pipeline testing. Archived-result
+parity remains deferred. Multiprocessing leaves the existing
 hs1 network/local transfer toggle unchanged; it uses the owner's current source choice.
 
 ### D3U genomic bins (S06)
@@ -843,7 +852,8 @@ python -m unittest tests.test_d3u_circos tests.test_cache_screen_race -v
 
 Synthetic individual/panel previews for visual inspection are under
 `output/S08_Plot_Preview/`; these are illustrative counts, not biological results.
-Real-data/publication-DPI visual acceptance remains a manual step.
+The owner separately reported successful manual real-data visual acceptance;
+the exact DPI/format matrix and archived-image comparison are not inferred.
 
 ### CENP-B candidate analysis (S09)
 
@@ -1087,9 +1097,9 @@ and [UCSC API documentation](https://genome.ucsc.edu/goldenPath/help/api.html).
 Standard hs1/hg38 reference artifacts can be reused by independent runs from
 `workspace/cache`, without a new genome-sized copy in each run. Cache identity
 uses the source/profile, relevant parameters, method/code and upstream content;
-run IDs/timestamps/output locations do not enter shared keys. S01-S03 are
-integrated now. Later scientific adapters must declare their cache contracts
-when they are implemented. Custom genomes/results remain private, and changing
+run IDs/timestamps/output locations do not enter shared keys. S01-S10 have
+integrated cache contracts, and S11 keeps its report/check checkpoints run-local.
+Custom genomes/results remain private, and changing
 only figure DPI preserves shared reference reuse.
 
 The default `cache.mode` is `default_only`; `off` requests private generation.
@@ -1107,8 +1117,8 @@ python main.py run <second-demo-run-id>
 ```
 
 The second demo run reports S01-S03 shared-cache hits. The demo profile is
-synthetic and separate from human reference profiles. Both runs still stop
-before unimplemented scientific stages. Normal cache reuse uses metadata-screened
+synthetic and separate from human reference profiles. Valid demo runs now traverse
+S00-S11 and exit 0. Normal cache reuse uses metadata-screened
 content hashes; `--verify-inputs` forces full content checks. Partial transfers
 can resume across runs, and concurrent runs wait for a single producer. No
 automatic cache deletion, legacy-data migration or full-genome acceptance run
@@ -1119,14 +1129,14 @@ storage, configuration, integrity policy and portability limitations.
 
 `recombination.legacy.driver.legacy_main()` (also exported as
 `main.legacy_main()`) retains the former fixed-result Circos/statistical
-workflow for later integration. It uses `Results_Set_2026_11_01_23_42_29`;
+workflow as a historical API. It uses `Results_Set_2026_11_01_23_42_29`;
 extraction remains commented out. It is not dispatched by the public CLI.
 The remaining scientific API/output descriptions document the existing
-engines, not the new run layout or a fully integrated pipeline.
+engines. The integrated S00-S11 pipeline and its current run layout are documented above.
 
 ### Repeat extraction API
 
-There is no dedicated extraction CLI. The callable interface is:
+For standalone legacy extraction, the callable interface is:
 
 ```python
 from recombination.legacy.colonies import process
@@ -1296,9 +1306,9 @@ The current source does not implement every analysis described in the papers, in
 - The active extraction behavior is non-overlapping within each same-motif regex scan.
 - The stored end-coordinate convention differs from standard 1-based inclusive coordinates.
 - Colony membership in the code uses `Distance_to_next <= 500`, while published descriptions may state a separation of less than 500 bp.
-- The current driver depends on a hard-coded historical result-set name and precomputed intermediate data.
+- The retained legacy driver depends on a hard-coded historical result-set name and precomputed intermediate data; the current CLI uses run configuration and registered artifacts.
 - Optional SciPy availability changes which numerical implementation is used for Poisson upper tails.
-- Synthetic tests cover CENP-B scanning and plotting; the legacy D3U pipeline has no dedicated automated test suite, and dependencies are not pinned.
+- Small-data tests cover integrated D3U/CENP-B processing, statistics, figures, caching, recovery and final delivery. Server dependencies are pinned in requirements-server.txt; archived real-data result parity remains a separate acceptance task.
 
 ## Data availability
 

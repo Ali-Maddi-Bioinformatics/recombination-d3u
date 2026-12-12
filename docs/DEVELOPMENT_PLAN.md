@@ -4,7 +4,30 @@ For current functionality, inputs, outputs, and usage, see [README.md](../README
 For source locations, package imports and executable commands, see
 [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 
-## S11 parallel file-validation follow-up (owner-approved for commit)
+## Current release status: integrated pipeline accepted (2026-12-12)
+
+All S00-S11 handlers and the current M1-M9 implementation are complete. The owner
+reported running the current pipeline on real data, with apparently correct
+results and no observed problem, and requested closure of documentation status.
+This is owner-reported normal-path acceptance, including S11; it does not
+establish archived-result parity, exhaustive fault-case acceptance, a particular
+assembly/DPI/format matrix, or measured throughput/RAM. Automated small-fixture
+evidence remains distinct from this manual report.
+
+Current implementation commits include 87cad1d (S11) and ab6e1ea (parallel S11).
+Continue on pro_feature_app_develop; no branch split is planned. Historical
+milestone entries below retain evidence and status at their original dates.
+Their earlier pending/future wording is not the current release status.
+
+Remaining work is separate from pipeline implementation: compare against the
+relocated archived hs1 baseline when available; define L1/L2 filters only if
+needed; consider independent per-family DPI and a future web interface; and
+reintroduce preserved colony/Empirical work for a later article. The owner now
+wants to design an opt-in per-run portable ZIP export next. No export command,
+automatic download, copy operation or archiving code is authorized by this
+documentation update; agree that feature's details before implementation.
+
+## S11 parallel file-validation follow-up (implemented and owner-approved)
 
 The owner requested that final-stage file checks use the worker count already
 configured in input.json. Independent S11 validation and the final integrity
@@ -29,11 +52,11 @@ per-file receipt preservation across worker changes, worker failure/interruption
 whole-stage reuse with a parallel final guard, missing-file rejection during that
 guard, and existing S11/runner regressions. Real-genome throughput and peak RAM
 were not benchmarked. Startup/disk contention can dominate small or cached files;
-no linear speedup is claimed. The owner subsequently approved these changes and
-explicitly authorized their commit. Real-data performance acceptance remains
-separate; no manual benchmark result was supplied with that authorization.
+no linear speedup is claimed. The owner subsequently approved and committed the
+changes, then reported apparently successful real-data execution. Quantified
+real-data performance acceptance remains separate; no benchmark was supplied.
 
-## S11 implementation status (owner-approved for commit; manual acceptance pending)
+## S11 implementation status (implemented, committed and owner normal-path accepted)
 
 The approved S11 contract was recorded first in independent roadmap commit
 ea3433b. Implementation then added registered deliverable selection, producer
@@ -52,8 +75,8 @@ success now exits 0; disabled/empty/no-panel cases follow the approved contract.
 Reports use English, relative/cache locations and the agreed D3U Poisson BH
 wording. A portable copied bundle and independent per-family DPI remain future
 work. The owner subsequently approved these changes and explicitly authorized
-their commit. No S11 manual real-data test outcome was supplied with that
-authorization; manual acceptance and archived hs1 comparison remain separate.
+their commit, and later reported apparently successful manual real-data testing.
+Archived hs1 comparison remains separate and has not been performed.
 
 Small-data validation passed: twelve dedicated S11 tests plus 35 runner,
 worker-form and actual CLI regressions (47 targeted checks). Coverage includes
@@ -1018,14 +1041,11 @@ counts, and worker limits. A skipped stage should explain why it was skipped.
 
 ### Implementation milestones and approval gates
 
-M1/M2 are accepted. M3 is implemented; small-data checks pass and full-data
-acceptance remains pending as recorded above;
-M4 is implemented with focused small-data checks under the contract above;
-M5 preservation and same-branch policy are agreed; S06 is implemented and
-owner-approved, S07-S10 are implemented and owner-approved. S10 has small-data
-validation and owner-reported manual real-data acceptance. S11 is implemented
-under the contract above; owner manual acceptance and implementation commit
-remain pending. Full archived hs1 comparison is still deferred.
+M1-M9 implementation is complete. M1/M2 and S01-S11 have the approvals and
+small-data evidence recorded above, with owner-reported normal-path real-data
+acceptance of the integrated pipeline. M5 preservation and same-branch policy
+remain agreed. Full archived hs1 comparison is still deferred; the current
+acceptance report does not establish that scientific comparison.
 The later owner decision requires colony code to be
 commented and preserved, superseding removal wording in the original draft.
 Each milestone is reviewed and approved separately; commits and branch
@@ -1107,14 +1127,14 @@ the interactive save; standalone validation still reports its final notes.
 | Milestone | Scope to agree before implementation | Completion evidence |
 |---|---|---|
 | M1 | Input schema/format, template and wizard behavior, stable run layout, configuration/path validation | Both setup routes produce the same validated file; reload preserves run paths; incomplete templates cannot start analysis |
-| M2 (implemented; review pending) | Shared runner, dependency graph, states, event reporting, integrity policy, safe writes, interrupted-run recovery | Synthetic DAGs demonstrate reuse, missing/corrupt output detection, targeted invalidation, checkpoint recovery and OS writer locking |
+| M2 (implemented and accepted) | Shared runner, dependency graph, states, event reporting, integrity policy, safe writes, interrupted-run recovery | Synthetic DAGs demonstrate reuse, missing/corrupt output detection, targeted invalidation, checkpoint recovery and OS writer locking; integrated normal-path acceptance reported by owner |
 | M3 (implemented; owner normal-path acceptance reported) | Reference acquisition and FASTA preparation (S01-S03), Python replacement, manual-input handling | Owner reports full hs1 network acquisition from a clean workspace and same-run/cross-run reuse; synthetic recovery evidence remains separate |
 | M4 (implemented; owner normal-path acceptance reported; final scientific comparison deferred) | Integrate legacy-compatible D3U S04-S05; preserve coordinates/counts and comment migrated colony code | Small-data legacy-oracle/recovery checks plus owner-reported full hs1 S00-S05 and cache reuse; old hs1 results are relocated and currently unavailable |
 | M5 (preservation policy agreed) | Preserve source/data evidence on the current branch; no branch split; comment colony dependencies during downstream integration | Source/data inventory reviewed; old hs1 baseline relocated by owner; final scientific comparison deferred |
 | M6 (S06 and S07 implemented and owner-approved) | Shared binning and Poisson-only D3U statistics (S06-S07); preserve approved legacy rules; comment colony/Empirical work | Small legacy-oracle, boundary, peak/annotation/BH, cache, invalidation and recovery checks; full archived hs1 comparison deferred |
 | M7 (S08 implemented and owner-approved) | D3U visualization using S06 values, legacy appearance, individual images and six-cell panel | Small numeric/render/cache/recovery tests, synthetic visual review and owner-reported successful manual individual/panel acceptance; archived hs1 parity deferred |
 | M8 (S09/S10 implemented and owner-approved; manual real-data acceptance reported) | Integrate the approved independent CENP-B scan and saved-table plotting | Small-data scientific/visual parity, image recovery, DPI/format isolation and cache checks; owner reports successful manual real-data testing of S09 and S10; archived hs1 comparison remains deferred |
-| M9 (S11 implemented and owner-approved for commit; manual acceptance pending) | Final deliverable validation/index/guide and provenance, followed by user-run acceptance | Requested outputs retain their scientific contents; no large-file duplication; small-data recovery/selection/report checks; real-data acceptance and archived hs1 comparison remain separate |
+| M9 (S11 implemented, committed and owner normal-path accepted) | Final deliverable validation/index/guide and provenance, followed by user-run acceptance | Small-data recovery/selection/report checks and owner-reported successful real-data execution; scientific contents retained without large-file duplication; archived hs1 comparison remains deferred |
 | M10 (later) | Reintegrate preserved colony feature against the accepted shared D3U interfaces | Explicit additive feature commits, compatibility checks, and separate colony deliverables before merge |
 
 Resolve scientific choices at their relevant milestone rather than changing
