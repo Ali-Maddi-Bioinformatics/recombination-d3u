@@ -30,9 +30,10 @@ class CircosProgress(D3UProgress):
         self.counts = {key: 0 for key in ("CACHE_HIT", "CACHE_MISS", "CACHE_SAVE", "UNIT_SKIP", "UNIT_START", "UNIT_DONE")}
         self.workers, self.finished_names, self.worker_plan = {}, set(), None
         self.task_status = "running"
+        self.activity = "checking"
 
     def snapshot(self):
-        return {**super().snapshot(), "task_status": self.task_status}
+        return {**super().snapshot(), "task_status": self.task_status, "activity": self.activity}
 
     def observe(self, action, reason, extra):
         if self.kind and action in self.counts:
@@ -40,7 +41,15 @@ class CircosProgress(D3UProgress):
         if action == "PROGRESS" and self.phase != "integrity":
             if reason == "Prepared Circos sectors":
                 self.sub_done = extra.get("completed") or 0
-            self.detail = reason
+                ready = self.map_total > 0 and self.sub_done >= self.map_total
+                self.activity = "rendering" if ready else "sectors"
+                self.detail = "Rendering and saving Circos image" if ready else reason
+            else:
+                if reason.startswith("Rendering and saving"):
+                    self.activity = "rendering"
+                elif reason.startswith("Checking file integrity:"):
+                    self.activity = "validating"
+                self.detail = reason
         return self.snapshot()
 
     @contextmanager
@@ -50,14 +59,17 @@ class CircosProgress(D3UProgress):
             return
         self.kind, self.task_status = name, "running"
         if name.startswith("figure-"):
+            self.activity = "checking"
             self.current = self.signals.get(name.split("-", 1)[1], name)
             self.sub_done, self.detail = 0, "Checking image checkpoint / preparing sectors"
             self.emit()
         elif name == "panel":
+            self.activity = "panel"
             self.phase, self.current = "figure_panel", "Six-cell A4 panel"
             self.detail = "Using completed individual figures"
             self.emit("D3U_PHASE")
         else:
+            self.activity = "exporting"
             self.detail = "Exporting requested JPEG format"
             self.emit()
         before = len(context.artifacts)
@@ -67,6 +79,7 @@ class CircosProgress(D3UProgress):
             self.done += 1
             self.sub_done = self.map_total
         self.task_status, self.detail = "completed", "Image checkpoint saved or validated for reuse"
+        self.activity = "completed"
         self.emit("D3U_TASK" if name == "panel" else "D3U_UPDATE")
         self.kind = ""
 

@@ -33,12 +33,15 @@ class D3UConsole:
                 rows.append("Stopped at %s: %d / %d files verified" %
                             (batch["current"], batch["file_done"], batch["file_total"]))
         elif phase == "figures":
+            sectors = batch.get("activity", "sectors") == "sectors" and batch["sub_done"] < batch["sub_total"]
             rows = [self.bar("Completed Circos figures", batch["done"], batch["total"], "figures", status),
                     self.bar("Prepared sectors — " + (batch["current"] or "Preparing"),
-                             batch["sub_done"], batch["sub_total"], "chromosomes", status)]
+                             batch["sub_done"], batch["sub_total"], "chromosomes", status) if sectors else
+                    (batch["current"] or "Preparing") + " — " + (batch["detail"] or "Checking image checkpoint") +
+                    ((" | " + status) if final else "")]
             if not batch["total"]:
                 rows = ["No nuclear chromosomes; no Circos figures", "No rendering requested"]
-            elif batch["detail"] and not final:
+            elif sectors and batch["detail"] and not final:
                 rows[1] += " | " + batch["detail"]
         elif phase == "figure_panel":
             rows = ["Circos panel — " + batch["current"] + " | " +
@@ -125,7 +128,10 @@ class D3UConsole:
             self.close()
         stamp = time.monotonic()
         final = action == "D3U_END"
-        if action in ("D3U_START", "D3U_TASK") or changed or final or stamp - self.last >= 2:
+        rendering_started = (stage == "S08" and batch["phase"] == "figures"
+                             and batch.get("activity") == "rendering" and self.previous is not None
+                             and self.previous["d3u_batch"].get("activity") != "rendering")
+        if action in ("D3U_START", "D3U_TASK") or changed or final or rendering_started or stamp - self.last >= 2:
             self.render(event, final=final)
             self.last = stamp
         self.previous = event

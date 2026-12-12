@@ -321,7 +321,8 @@ class ConsoleTests(unittest.TestCase):
     def test_figure_progress_above_details_and_panel_has_no_invented_percentage(self):
         from recombination.cli.d3u_progress import D3UConsole
         event = {"stage_id": "S08", "d3u_batch": {"phase": "figures", "done": 1, "total": 6,
-                 "current": "(AT)3-(TA)3", "sub_done": 1, "sub_total": 24, "detail": "Saving"}}
+                 "current": "(AT)3-(TA)3", "sub_done": 1, "sub_total": 24,
+                 "activity": "sectors", "detail": "Prepared Circos sectors"}}
         with redirect_stdout(io.StringIO()) as output:
             D3UConsole().render(event)
         self.assertIn("Completed Circos figures", output.getvalue().splitlines()[0])
@@ -330,3 +331,45 @@ class ConsoleTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()) as output:
             D3UConsole().render(event)
         self.assertNotIn("%", output.getvalue())
+
+    def test_completed_sectors_become_activity_text_below_overall_bar(self):
+        from recombination.cli.d3u_progress import D3UConsole
+        event = {"stage_id": "S08", "d3u_batch": {"phase": "figures", "done": 3, "total": 6,
+                 "current": "(CG)3-(GC)3", "sub_done": 24, "sub_total": 24,
+                 "activity": "rendering", "detail": "Rendering and saving Circos image"}}
+        with redirect_stdout(io.StringIO()) as output:
+            D3UConsole().render(event)
+        rows = output.getvalue().splitlines()
+        self.assertIn("Completed Circos figures", rows[0])
+        self.assertIn("3 / 6", rows[0])
+        self.assertIn("Rendering and saving", rows[1])
+        self.assertNotIn("%", rows[1])
+        self.assertNotIn("24 / 24", rows[1])
+
+    def test_rendering_transition_refreshes_immediately_without_snapshot_flood(self):
+        from recombination.cli.d3u_progress import D3UConsole
+        event = {"stage_id": "S08", "action": "PROGRESS", "d3u_batch": {
+                 "phase": "figures", "activity": "rendering"}}
+        console = D3UConsole()
+        console.previous = {"d3u_batch": {"phase": "figures", "activity": "sectors"}}
+        console.last = 10
+        with patch("recombination.cli.d3u_progress.time.monotonic", return_value=10.01), patch.object(console, "render") as draw:
+            self.assertTrue(console.show(event))
+            draw.assert_called_once()
+            console.show(event)
+            self.assertEqual(draw.call_count, 1)
+
+    def test_observer_switches_to_rendering_when_last_sector_is_prepared(self):
+        from recombination.core.circos_progress import CircosProgress
+        progress = CircosProgress.__new__(CircosProgress)
+        progress.kind, progress.counts, progress.phase = "figure-test", {}, "figures"
+        progress.map_total, progress.sub_done = 24, 0
+        progress.activity, progress.detail = "checking", ""
+        progress.snapshot = lambda: {"activity": progress.activity, "detail": progress.detail}
+        progress.observe("PROGRESS", "Prepared Circos sectors", {"completed": 12})
+        self.assertEqual(progress.activity, "sectors")
+        progress.observe("PROGRESS", "Prepared Circos sectors", {"completed": 24})
+        self.assertEqual(progress.activity, "rendering")
+        self.assertIn("Rendering and saving", progress.detail)
+        progress.observe("PROGRESS", "Checking file integrity: image.png", {})
+        self.assertEqual(progress.activity, "validating")
