@@ -516,6 +516,30 @@ their earlier behavior; `--run` does not launch the stage runner.
 python -m unittest tests.test_pipeline_runner tests.test_genome_inputs tests.test_console_ui tests.test_run_config tests.test_setup_form tests.test_run_workspace -v
 ```
 
+### Portable result export
+
+For a completed Run, create a selected, self-contained result archive:
+
+```bash
+python main.py export <run-id>
+python main.py export <run-id> --workers 2
+```
+
+7-Zip CLI (`7zz` or `7z`; `7za` is also recognized) must be installed. The
+command checks it before asking for selections. Choose all available results
+or select groups/subgroups/files, review the list, then explicitly create the
+archive. It reads the current valid S11 catalog and resolves shared-cache files
+automatically, without rerunning analysis or changing scientific outputs.
+
+The final files are `workspace/<run-id>/archive/<export-id>/results.7z` and
+`results.7z.sha256`. Each archive contains selected unchanged results and a
+portable manifest/guide. No genome, reference or pipeline checkpoint is included.
+Rerun the same export command to resume an interrupted export; valid staging
+copies are reused, while interrupted compression restarts. Completed exports
+are never overwritten. Download the archive/checksum separately using your
+preferred SSH/SCP client. See [Export usage and recovery](docs/EXPORT.md) for
+selection details, resource settings and checks after downloading.
+
 ### Reference preparation (M3)
 
 Start with a tiny synthetic fixture, not a human-genome download:

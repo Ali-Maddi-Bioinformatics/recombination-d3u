@@ -126,6 +126,9 @@ def main(argv=None):
     run.add_argument("--s11-workers", type=int, help="Run-only S11 validation limit (within --workers/config ceiling).")
     cache = commands.add_parser("cache", help="Inspect the workspace shared cache without modifying artifacts.")
     cache.add_argument("action", choices=("status",))
+    export = commands.add_parser("export", help="Interactively package selected completed-run results in a portable 7z archive.")
+    export.add_argument("run_id", help="Completed run ID inside the configured workspace.")
+    export.add_argument("--workers", type=int, help="Export-only 7-Zip thread ceiling; input.json is unchanged.")
     args = parser.parse_args(argv)
     ui.configure(getattr(args, "init_color", None) or args.color)
     try:
@@ -155,6 +158,20 @@ def main(argv=None):
             if path != lexical:
                 raise ConfigError("input: a run or configuration link cannot redirect to another location")
             return path
+        if args.command == "export":
+            from recombination.cli.export_cli import export_run
+            from recombination.core.pipeline_runner import StageError
+            try:
+                return export_run(locate(args.run_id), workers=args.workers)
+            except StageError as error:
+                ui.error("Export failed: " + str(error), retry=False, stream=sys.stderr)
+                return 1
+            except OSError as error:
+                ui.error("Export failed: " + filesystem_error(error), retry=False, stream=sys.stderr)
+                return 1
+            except KeyboardInterrupt:
+                ui.warning("Export cancelled. Original results and pipeline checkpoints are unchanged.")
+                return 130
         if args.command == "init":
             initial_workers = {"max_workers": args.workers, "S04": args.s04_workers, "S05": args.s05_workers,
                                "S09": args.s09_workers, "S11": args.s11_workers}

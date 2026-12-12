@@ -22,10 +22,79 @@ Their earlier pending/future wording is not the current release status.
 Remaining work is separate from pipeline implementation: compare against the
 relocated archived hs1 baseline when available; define L1/L2 filters only if
 needed; consider independent per-family DPI and a future web interface; and
-reintroduce preserved colony/Empirical work for a later article. The owner now
-wants to design an opt-in per-run portable ZIP export next. No export command,
-automatic download, copy operation or archiving code is authorized by this
-documentation update; agree that feature's details before implementation.
+reintroduce preserved colony/Empirical work for a later article. The owner has
+approved the portable Export contract below and authorized implementation.
+This feature remains separate from scientific-stage acceptance.
+
+## Portable Export approved contract (2026-12-12)
+
+Implementation is authorized on pro_feature_app_develop, with tiny/synthetic
+tests only. Do not commit implementation without separate owner approval.
+
+- Command: `python main.py export <run-id>`, independent of pipeline execution.
+  Require current completed S11 state, matching common receipt and results.json;
+  never rerun science, download references or render figures during export.
+- Select only registered S11 result files, whether run-private or shared-cache:
+  D3U tables (occurrences/individual/paired/integrated), D3U statistics,
+  Circos individual/panel images, CENP-B tables, CENP-B individual/2-/3-column
+  figures. Valid empty results are selectable. Exclude reference genomes,
+  annotations, checkpoints, histogram intermediates and unlisted image masters.
+- First numeric menu: all/group/cancel, default group. All bypasses group
+  questions and proceeds to review. Each group/subgroup offers all/none/custom,
+  default none. Leaf lists show index, filename, format and uncompressed size;
+  accept comma-separated indices/ranges or exact unambiguous filenames.
+  Reject invalid/ambiguous selections atomically and reprompt immediately.
+- Review lists selected files/count/uncompressed bytes plus the two automatic
+  metadata files. Create/change/cancel, default change. Preserve untouched
+  groups when editing; no empty-result selection archive. No export folder or
+  payload copying before Create archive confirmation. Ctrl+C cancels safely.
+- Each creation has an independent unique export ID, never overwriting earlier
+  exports: workspace/<run-id>/archive/<export-id>/results.7z and
+  results.7z.sha256. Show only relative paths. No automatic SSH/SCP transfer.
+- Interior root is <run-id>/, containing only populated d3u/{occurrences,
+  individual,paired,integrated,statistics}, circos/{individual,panel},
+  cenp_b/{tables,individual,panels}, and two generated documents. Preserve
+  scientific names/bytes; identity subdirectories prevent name collisions.
+  export_manifest.json records only selected files, portable relative paths,
+  run/export IDs, original result IDs, sizes, SHA-256, relevant scientific
+  settings and actual compression tool version/options. README_Export.txt
+  describes that selection; do not copy workspace-dependent results.json or
+  README_Results.txt as a portable catalog.
+- Use 7-Zip CLI, true 7z/LZMA2, level 9, dictionary 64 MiB, solid blocks at most
+  1 GiB. One encoder process, internal threads capped by execution.max_workers
+  and CPU availability; export --workers N is transient. No automatic RAM cap;
+  dictionary size is not total RAM. Detect tool availability before the menu.
+  Do not promise minimal size or substantial compression of PNG/JPG.
+- Check selected source validity and free disk space. Stage independent copies
+  with total-byte progress above current-file progress. Hash copied bytes;
+  source/cache files remain unchanged. Persist selection and export status.
+- Display encoder-reported percentages only. Test the completed archive with
+  7-Zip, then compute its SHA-256; publish the final filename/checksum and
+  announce success only after all checks succeed. Update terminal progress on
+  success, failure and interruption.
+- Retry offers matching unfinished exports or a new export. Reuse valid copied
+  files; restart partial file copies and interrupted compression. Keep staging
+  after failure/interruption, remove it only after successful publication.
+  Export state is independent of scientific checkpoints. OS lock prevents
+  concurrent export/pipeline writers for the same run.
+- Acceptance: small catalog/selection tests, missing/stale S11 refusal,
+  private/cache sources, exact byte/hash parity, hierarchical edits/cancel,
+  tool absence, options/thread limits, disk failure, interruption/retry,
+  corrupt staging repair, archive-test failure, relative paths and collision
+  isolation. Real 7-Zip integration is conditional on CLI availability and
+  must be distinguished from test-double coverage. No real-genome workload.
+
+Export implementation evidence (small fixtures only): the dedicated suite
+currently has 20 tests: 19 pass and the real 7-Zip round-trip test is explicitly
+skipped because this development environment has no 7-Zip CLI. Passing coverage
+includes numeric/name selection, editing/cancel, private and shared-cache byte
+parity, stale S11 refusal, independent export IDs, copy interruption/reuse,
+damaged-copy repair, source mutation, disk shortage, archive-test failure,
+unselected staging refusal, terminal progress, CLI dispatch/recovery and thread
+options. No real 7z interoperability, real-data export, peak RAM or throughput
+acceptance is claimed. The owner subsequently approved these changes and
+authorized committing the Export implementation, tests and documentation.
+This approval does not establish a successful manual real-7z export test.
 
 ## S11 parallel file-validation follow-up (implemented and owner-approved)
 

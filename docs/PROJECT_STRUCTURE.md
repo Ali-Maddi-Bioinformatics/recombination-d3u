@@ -6,8 +6,8 @@ for milestone status and future work.
 
 The current S00-S11 pipeline is implemented and owner-approved, with reported
 normal-path real-data acceptance. Source layout documentation describes the
-current application; archived-result comparison and optional portable export
-remain separate from that acceptance.
+current application; archived-result comparison and portable-export acceptance
+remain separate from that scientific-pipeline acceptance.
 
 ```text
 main.py                         # Simple CLI entry point; kept for IDE use
@@ -16,6 +16,7 @@ recombination/                  # Importable application package
   __main__.py                   # Alternative: python -m recombination
   cli/                          # Console adapter, setup questions and rendering
     config_cli.py
+    export_cli.py               # Numeric result selection and compact Export progress
     setup_form.py
     console_ui.py
     chromosome_progress.py      # Compact two-row chromosome batch rendering
@@ -28,6 +29,7 @@ recombination/                  # Importable application package
     pipeline_runner.py
     pipeline_stages.py
     final_results.py            # S11 index, English guide, provenance and common publication
+    run_export.py               # Portable selected-result 7z archives, staging and recovery
     deliverable_validation.py   # Registered-output selection, schemas and integrity
     result_progress.py          # Grouped S11 validation and report activity
     result_execution.py         # Bounded per-file S11 workers and final integrity guard
