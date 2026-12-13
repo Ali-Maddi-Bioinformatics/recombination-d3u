@@ -17,7 +17,8 @@ from recombination.core.pipeline_runner import Runner, Context, StageError, atom
 from recombination.core.final_results import CONTRACT, atomic_text
 from recombination.core import deliverable_validation as validation
 
-EXPORT_CONTRACT = "portable-results-v1"
+# Keep old unfinished staging trees separate from the direct-file layout.
+EXPORT_CONTRACT = "portable-results-v2"
 GROUPS = (("S05", "D3U tables"), ("S07", "D3U statistics"), ("S08", "Circos figures"),
           ("S09", "CENP-B tables"), ("S10", "CENP-B figures"))
 
@@ -45,14 +46,25 @@ def package_path(entry):
         folder = "cenp_b/" + ("individual" if family == "individual" else "panels")
     else:
         raise StageError("Unsupported export producer.")
-    # Identity subdirectories also protect against cross-platform case collisions.
     name = require_relative(entry["name"])
     if "/" in name or name in {".", ""}:
         raise StageError("Invalid export filename.")
     identity = entry["id"]
     if not re.fullmatch(r"[0-9a-f]{24}", identity):
         raise StageError("Invalid result identity.")
-    return folder + "/" + identity + "/" + name
+    return folder + "/" + name
+
+
+def validate_package_paths(entries):
+    """Reject selected destination collisions before creating or copying files."""
+    seen = set()
+    for entry in entries:
+        path = package_path(entry)
+        key = path.casefold()
+        if key in seen:
+            raise StageError("Export filename collision: " + path +
+                             ". Choose only one of the conflicting result files.")
+        seen.add(key)
 
 
 def open_catalog(config_path):
@@ -192,6 +204,7 @@ class ExportJob:
         ids = {e["id"] for e in catalog["files"]}
         if not selected or len(selected) != len(set(selected)) or not set(selected) <= ids:
             raise StageError("Select at least one valid result file before creating an export.")
+        validate_package_paths([e for e in catalog["files"] if e["id"] in selected])
         export_id = "export_" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ_") + uuid.uuid4().hex[:12]
         folder = archive_root(context.runner.root) / export_id
         output = context.runner.path(".")
@@ -242,6 +255,7 @@ class ExportJob:
         if not selected or len(selected) != len(set(selected)) or not set(selected) <= set(by_id):
             raise StageError("Invalid saved export selection; create a new export.")
         entries = [by_id[key] for key in selected]
+        validate_package_paths(entries)
         if options is not None:
             state["compression"] = options
         self.save(state)

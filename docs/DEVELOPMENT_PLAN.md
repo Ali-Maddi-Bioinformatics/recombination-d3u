@@ -54,7 +54,8 @@ tests only. Do not commit implementation without separate owner approval.
 - Interior root is <run-id>/, containing only populated d3u/{occurrences,
   individual,paired,integrated,statistics}, circos/{individual,panel},
   cenp_b/{tables,individual,panels}, and two generated documents. Preserve
-  scientific names/bytes; identity subdirectories prevent name collisions.
+  scientific names/bytes. The approved direct-file layout follow-up below
+  supersedes the original use of identity subdirectories.
   export_manifest.json records only selected files, portable relative paths,
   run/export IDs, original result IDs, sizes, SHA-256, relevant scientific
   settings and actual compression tool version/options. README_Export.txt
@@ -95,6 +96,30 @@ options. No real 7z interoperability, real-data export, peak RAM or throughput
 acceptance is claimed. The owner subsequently approved these changes and
 authorized committing the Export implementation, tests and documentation.
 This approval does not establish a successful manual real-7z export test.
+
+## Export direct-file layout follow-up (2026-12-13)
+
+The owner approved removing hash-named per-result subdirectories from exported
+packages. All selected files now sit directly in their category directories,
+including PNG/JPG siblings in circos/panel and CSV siblings in d3u/individual.
+Preserve original scientific filenames/bytes, source/cache layout, result IDs
+in the manifest, and existing copying/checksum/compression/recovery behavior.
+Check selected destination paths for exact and case-insensitive collisions
+before allocating a new export or resuming copies; report conflicts without
+overwriting or silently renaming files. Update the manifest/guide paths to match.
+Use portable-results-v2 to isolate old unfinished staging trees. Existing
+completed archives and older incomplete exports remain untouched; only current
+layout exports are offered for resume. Create a fresh export to obtain the new
+layout; scientific stages need not rerun. Validate on small fixtures only.
+The owner subsequently approved this layout correction and authorized committing
+the implementation, tests and related documentation.
+
+Direct-file layout verification: 22 dedicated Export tests run; 21 pass and the
+real 7-Zip round-trip test is skipped because the CLI is unavailable locally.
+Small-fixture coverage includes exact direct paths across all five groups,
+PNG/JPG panel siblings, exact/case-insensitive destination conflicts, unchanged
+older staging, current-layout interruption/recovery and cached/private byte
+parity. No real-data export or scientific recalculation was performed.
 
 ## S11 parallel file-validation follow-up (implemented and owner-approved)
 

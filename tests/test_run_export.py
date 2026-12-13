@@ -181,7 +181,59 @@ class ExportTests(unittest.TestCase):
         paths = [export.package_path(e) for e in data["files"]]
         self.assertEqual(len(paths), len(set(p.casefold() for p in paths)))
         self.assertEqual({e["producer_stage"] for e in data["files"]}, {"S05", "S07", "S08", "S09", "S10"})
-        self.job(context, data).execute(TestEncoder())
+        result = self.job(context, data).execute(TestEncoder())
+        folders = {"S05": lambda e: "d3u/" + e["family"], "S07": lambda e: "d3u/statistics",
+                   "S08": lambda e: "circos/" + e["family"], "S09": lambda e: "cenp_b/tables",
+                   "S10": lambda e: "cenp_b/" + ("individual" if e["family"] == "individual" else "panels")}
+        expected = {data["run_id"] + "/" + folders[e["producer_stage"]](e) + "/" + e["name"]
+                    for e in data["files"]}
+        with zipfile.ZipFile(context.runner.root / result["path"]) as archive:
+            payloads = {name for name in archive.namelist() if not name.endswith(("export_manifest.json", "README_Export.txt"))}
+            self.assertEqual(payloads, expected)
+            for entry in data["files"]:
+                self.assertEqual(export.package_path(entry), folders[entry["producer_stage"]](entry) + "/" + entry["name"])
+            panel = data["run_id"] + "/circos/panel/"
+            self.assertIn(panel + "genome_density_total.png", payloads)
+            self.assertIn(panel + "genome_density_total.jpg", payloads)
+
+    def test_selected_filename_collisions_fail_before_allocation_or_copy(self):
+        _, context, data = self.fixture()
+        first = data["files"][0]
+        for name in (first["name"], first["name"].upper()):
+            with self.subTest(name=name):
+                other = {**first, "id": "f" * 24, "name": name}
+                catalog = {**data, "files": [first, other]}
+                with self.assertRaisesRegex(StageError, "filename collision"):
+                    self.job(context, catalog)
+                self.assertFalse((context.runner.root / "archive").exists())
+        # A collision in unselected files does not block a valid subset.
+        job = self.job(context, catalog, [first["id"]])
+        state = read_json(job.state_path)
+        state["selected"] = [first["id"], other["id"]]
+        atomic_json(job.state_path, state)
+        with self.assertRaisesRegex(StageError, "filename collision"):
+            job.execute(TestEncoder())
+        self.assertFalse(job.path("staging").exists())
+        # Identical filenames in separate categories remain independent.
+        export.validate_package_paths([first, {**other, "family": "paired"}])
+
+    def test_old_layout_exports_are_preserved_but_not_resumed(self):
+        _, context, data = self.fixture()
+        job = self.job(context, data)
+        state = read_json(job.state_path)
+        state["contract"] = "portable-results-v1"
+        atomic_json(job.state_path, state)
+        old = job.path("staging/" + data["run_id"] + "/d3u/occurrences/" + data["files"][0]["id"] + "/old.csv")
+        old.parent.mkdir(parents=True)
+        old.write_bytes(b"old staging")
+        self.assertEqual(export.ExportJob.pending(context, data), [])
+        with self.assertRaises(StageError):
+            job.execute(TestEncoder())
+        self.assertEqual(old.read_bytes(), b"old staging")
+        self.assertEqual(read_json(job.state_path), state)
+        new = self.job(context, data)
+        new.execute(TestEncoder())
+        self.assertEqual(old.read_bytes(), b"old staging")
 
     def test_unexpected_staged_files_are_refused(self):
         _, context, data = self.fixture()

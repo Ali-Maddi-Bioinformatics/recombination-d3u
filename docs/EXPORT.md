@@ -96,9 +96,20 @@ Inside the archive:
   cenp_b/{tables,individual,panels}/
 ```
 
-Only populated directories exist. Each payload has a result-identity subfolder
-to prevent filename collisions. Original scientific filenames and byte contents
-are preserved. All member paths are relative to the extracted run folder.
+Only populated directories exist. Files sit directly beside one another inside
+their category; no result-identity or hash-named subfolders are created. For
+example, circos/panel contains genome_density_total.png and
+genome_density_total.jpg when both are selected. Original scientific filenames
+and byte contents are preserved. Selected destination names are checked before
+creating or copying files, including case-insensitive collisions for portable
+extraction. A collision stops the export with an explicit error instead of
+overwriting or silently renaming a file. All member paths are relative to the
+extracted run folder; result IDs remain in export_manifest.json.
+
+This direct-file layout uses portable-results-v2. Existing completed archives
+are unchanged. Unfinished exports from the older hash-folder layout are retained
+but not offered for resume by this version; create a new export for the new
+layout. No pipeline rerun is needed for this layout change.
 
 The generated manifest contains only selected files, their original result
 identifiers, package-relative paths, sizes, SHA-256 values, run/export IDs,
