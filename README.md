@@ -1,5 +1,71 @@
 # Genome-wide D3U Colony, Density, and Peak Analysis
 
+## Quick start
+
+Run the commands below locally from the repository root, with the project
+dependencies already installed.
+
+Choose either of the following routes. Each `init` prints a unique **Run ID**.
+Replace the placeholder in the following `run` command with that exact ID;
+do not type the angle brackets. `init` saves settings; `run` starts processing.
+
+### 1. Tiny offline demo
+
+Use this route for the quickest first output, without any genome download or
+interactive questions:
+
+```bash
+python main.py init --demo
+python main.py run <demo-run-id>
+```
+
+The demo creates tiny synthetic chr1, chr2 and chrM sequences with local test
+annotations. Other analysis/output settings retain their defaults. It runs the
+pipeline through S11 and produces D3U tables, Poisson statistics, Circos figures
+and CENP-B outputs. Empty tables or zero-site plots are valid for these tiny
+sequences; CENP-B overview panels requiring all 24 nuclear chromosomes are
+skipped. These are synthetic test results, not biological findings.
+
+### 2. Full hs1 analysis with all defaults
+
+Create the default human configuration and run it without editing input.json
+or answering setup questions:
+
+```bash
+python main.py init
+python main.py run <hs1-run-id>
+```
+
+The default configuration selects Homo sapiens / hs1 (T2T-CHM13v2.0), UCSC
+genome and annotation URLs, all 25 human chromosomes, all 12 D3U patterns,
+1 Mb bins, D3U tables/statistics, Circos figures and CENP-B analysis. Figures
+use PNG and JPG at 600 DPI. The global worker ceiling defaults to the available
+logical CPU count minus one, with a minimum of one; no automatic RAM cap is
+applied. Individual analyses retain their documented chromosome exclusions.
+
+On the first run, the pipeline downloads the full genome and annotations,
+prepares references and executes all requested stages. This full-genome route
+can take substantial time and disk space; use the offline demo for a short
+installation check. Valid existing shared-cache assets are reused automatically.
+The console reports download, preparation and analysis progress.
+
+For **either route**, the saved configuration, final result catalog and guide are:
+
+```text
+workspace/<run-id>/input.json
+workspace/<run-id>/output/results.json
+workspace/<run-id>/output/README_Results.txt
+```
+
+Open README_Results.txt for the output guide and results.json for the selected
+file locations. Scientific payloads may live in the shared cache. To collect
+them into one portable archive, see [Export usage](docs/EXPORT.md), which
+requires the separate 7-Zip CLI.
+
+To resume after stopping, or to check reuse, execute the **same** `run` command
+again with the same Run ID. Keep the workspace; valid checkpoints and cache
+artifacts are reused. Creating another `init` makes a separate Run.
+
 ## Overview
 
 This repository contains Python source code for detecting short dinucleotide repeat structures in human chromosome sequences, grouping nearby repeat occurrences into **colonies**, generating chromosome-wide density plots, and testing local density peaks for statistical enrichment.
