@@ -65,7 +65,7 @@ Their earlier pending/future wording is not the current release status.
 
 Remaining work is separate from pipeline implementation: compare against the
 relocated archived hs1 baseline when available; define L1/L2 filters only if
-needed; consider independent per-family DPI and a future web interface; and
+needed; consider independent per-family DPI; and
 reintroduce preserved colony/Empirical work for a later article. The owner has
 approved the portable Export contract below and authorized implementation.
 This feature remains separate from scientific-stage acceptance.
@@ -386,17 +386,17 @@ archived hs1 results remains deferred until the owner makes them available.
 Colony/Empirical reintroduction is later work, not required for this article;
 the same-branch policy remains in effect.
 
-## Server dependency diagnostic follow-up (2026-12-12; owner approved for commit)
+## Dependency diagnostic follow-up (2026-12-12; owner approved for commit)
 
-The owner reported S08 failing with a generic ModuleNotFoundError on the server.
+The owner reported S08 failing with a generic ModuleNotFoundError in the execution environment.
 The missing module cannot be identified from that old message alone. The runner
 now reports a validated module identifier without exception text or host paths,
 and distinguishes missing project modules from missing third-party dependencies.
 README troubleshooting points to the same runtime environment and the pinned
 requirements. Twenty-three synthetic runner tests passed, including missing
-dependency/internal-module cases and unsafe-name redaction. No server access,
+dependency/internal-module cases and unsafe-name redaction. No access to the execution environment,
 package installation or real-genome processing was performed by the agent.
-The owner subsequently installed the missing dependency on the server and
+The owner subsequently installed the missing dependency in the execution environment and
 reported that the error was resolved; the module name was not supplied.
 
 ## S08 implementation status (owner approved for commit)
@@ -429,7 +429,7 @@ and six-panel previews were generated at 100 DPI under
 `output/S08_Plot_Preview/` and visually inspected. These are illustrative counts,
 not genome-derived results. The owner subsequently reported successful manual
 S08 acceptance: individual figures and the six-cell panel matched expectations
-after installing the missing server dependency. No particular test DPI or
+after installing the missing dependency. No particular test DPI or
 archived-results comparison is inferred from this report.
 Numeric-stage regression helpers explicitly disable S08 rendering; S08 and CLI
 tests use the actual renderer at low resolution, avoiding unnecessary 600-DPI
@@ -716,7 +716,7 @@ synthetic setup fixtures without downloading or processing a human genome.
 Owner approved optional chromosome-level multiprocessing for both S04 and S05,
 default two workers, S03 sequential, no RAM ceiling. This supersedes M4's original
 sequential-only scheduling and the earlier proposed six-GB budget. Each worker
-performs all work for one chromosome without nested workers. The server owner
+performs all work for one chromosome without nested workers. The operator
 will measure memory and tune worker counts; no real-data benchmark is authorized.
 
 Implemented optional `execution.max_workers` (default 2) and S04/S05 stage limits,
@@ -737,7 +737,7 @@ dispatch, drains committed results, requests cooperative stop and then joins or
 terminates remaining children after a bounded grace period. Worker failure leaves
 completed checkpoints available for repair/retry.
 
-Status: implemented; focused small-data acceptance passed. No commit. No server,
+Status: implemented; focused small-data acceptance passed. No commit. No machine-level,
 real-genome speed or real-genome memory benchmark has been performed.
 
 Tests use real spawn processes and tiny references. Covered serial/parallel CSV
@@ -1049,10 +1049,10 @@ conventions and producing revision. The owner has relocated the old hs1 results;
 new-versus-old comparison is deferred to final acceptance. No data migration,
 regeneration, branch operation or merge is authorized by this preservation plan.
 
-### One persisted input contract for CLI and a future web form
+### One persisted input contract for local execution
 
 M1 format: UTF-8 `input.json`, rather than an unstructured `input.txt`.
-JSON gives the CLI and a future web form the same typed, versioned contract
+JSON gives interactive setup and batch execution the same typed, versioned contract
 without an extra parser dependency. M1 behavior was approved; the field layout
 is provisional and explicitly remains open for critique after implementation.
 
@@ -1061,7 +1061,7 @@ is provisional and explicitly remains open for critique after implementation.
   or guided questions. Template creation writes the approved defaults,
   reserves output ownership, and stops before analysis. Guided setup also writes
   the file first; execution then reloads and validates that persisted file.
-- A web form produces the same file and invokes the same non-interactive
+- Other local interfaces can produce the same file and invoke the same non-interactive
   runner. Analysis functions must not call `input()` or depend on a terminal.
   A non-interactive invocation with missing data reports actionable errors
   instead of waiting for answers.
@@ -1165,7 +1165,7 @@ outputs. Legacy import requires a reviewed compatibility check.
 
 ### Console progress and future UI events
 
-Emit structured stage events that a console renderer and a future web UI can
+Emit structured stage events that console renderers and other local tools can
 both consume. Include run ID, stage ID, state, action, reason for reuse or
 recalculation, and relevant paths. Show a short startup plan and final summary
 of completed, reused, failed, blocked, and disabled work. Identify the failing
@@ -1241,9 +1241,9 @@ input.json, input/ and output/. No parent segments are accepted or displayed.
 Reject absolute, UNC, drive-qualified and home paths, and resolve filesystem
 links to check containment. Prompt for an alternative rather than rewriting
 an escaping path. CLI selection uses run IDs; configuration selection cannot
-leave the deployment workspace or redirect to another run through a link.
+leave the execution workspace or redirect to another run through a link.
 Absolute resolution is internal only; HTTP(S) URLs are unchanged. Execution logs,
-artifact generation and web-facing events must preserve this rule. Keep
+artifact generation and interface events must preserve this rule. Keep
 historical data intact and require explicit migration/import for older layouts.
 
 Console readability refinement: after committing the completed M1/workspace

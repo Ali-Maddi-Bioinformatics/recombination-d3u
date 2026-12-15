@@ -38,7 +38,7 @@ python main.py export <run-id> --workers 2
 
 This does not change input.json or stage_workers. There is no automatic RAM
 cap. Dictionary size is not total RAM consumption; lower the thread limit if
-needed and measure consumption on your server. Compression can take time and
+needed and measure consumption on your machine. Compression can take time and
 does not guarantee a substantial reduction for PNG/JPG. Tool version and actual
 compression settings are recorded in the portable manifest. A resumed export
 uses the current configured ceiling or the explicit export override.
@@ -176,5 +176,5 @@ Most tests use tiny private/shared results and an explicit archive test double
 to check selection, byte parity, confinement, progress, failure and recovery.
 They do not establish real 7z interoperability. A separate real 7-Zip test
 compresses, tests, extracts and compares tiny payload hashes when the executable
-is installed; otherwise it is explicitly skipped. No real-genome test or server
+is installed; otherwise it is explicitly skipped. No real-genome test or machine
 RAM/throughput benchmark is implied by these checks.

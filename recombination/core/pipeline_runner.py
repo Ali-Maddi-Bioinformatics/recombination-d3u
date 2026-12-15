@@ -566,10 +566,10 @@ class Runner:
                     if safe and name.split(".", 1)[0] == "recombination":
                         reason = "Missing project module '%s'. Deploy the complete current project files." % name
                     elif safe:
-                        reason = ("Missing Python module '%s'. Check/install requirements-server.txt dependencies "
+                        reason = ("Missing Python module '%s'. Check/install requirements.txt dependencies "
                                   "in the Python environment used for this run.") % name
                     else:
-                        reason = "A required Python module is missing. Check requirements-server.txt and deployed project files."
+                        reason = "A required Python module is missing. Check requirements.txt and deployed project files."
                     self.transition(stage.id, "failed", "FAILED", reason)
                 except StageError as error:
                     self.transition(stage.id, "failed", "FAILED", str(error))

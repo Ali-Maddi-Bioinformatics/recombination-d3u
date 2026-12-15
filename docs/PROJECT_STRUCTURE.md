@@ -117,7 +117,7 @@ from recombination.legacy.colonies import process
 
 Do not add module folders to `sys.path` or rely on the current working
 directory to locate data. `recombination/core/project_paths.py` anchors the
-deployment workspace and historical defaults to the project root. User input
+execution workspace and historical defaults to the project root. User input
 paths remain confined to the selected run as before. No existing data/run
 folder or persisted artifact path is changed by this source reorganization.
 

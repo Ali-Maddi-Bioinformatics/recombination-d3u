@@ -72,7 +72,7 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(code, 1)
         reason = state["stages"]["S08"]["reason"]
         self.assertIn("'pycirclize'", reason)
-        self.assertIn("requirements-server.txt", reason)
+        self.assertIn("requirements.txt", reason)
         self.assertNotIn("/private", reason)
         self.assertNotIn("Sensitive", reason)
 

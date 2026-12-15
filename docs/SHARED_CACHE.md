@@ -275,7 +275,7 @@ counts object payload bytes and completed bundles. This count excludes work,
 quarantine, metadata and fallback copies. No automatic cleanup or eviction is
 implemented. Deleting a run does not delete shared objects.
 
-Tests use small deterministic genomes, an isolated loopback HTTP server and real
+Tests use small deterministic genomes, an isolated loopback HTTP test endpoint and real
 child processes. They exercise cross-run reuse/no repeated parsing, curated-source
 single download and MD5 validation, cross-run HTTP resume, private-output isolation,
 cache-off behavior, corruption/recovery, path confinement, deduplication, concurrent
