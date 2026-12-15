@@ -270,5 +270,17 @@ publications provide background for the current hs1 manuscript.
 
 ## License
 
-No `LICENSE` file is included. Contact the authors or repository owner for
-licensing terms.
+Copyright (c) 2026 **Ali Maddi**, original software author.
+
+The original project code and accompanying documentation are licensed under
+[Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/).
+Noncommercial use, modification and redistribution are permitted under its terms.
+When sharing original or modified material, retain attribution to Ali Maddi,
+the supplied copyright, source and license notices, and identify modifications.
+Commercial use is not licensed; contact the copyright holder for separate permission.
+
+See [LICENSE](LICENSE) for the full legal text and [NOTICE](NOTICE) for attribution.
+Third-party dependencies, reference genomes and externally sourced data retain
+their own terms. This is a copyright license and does not grant patent or
+trademark rights. Creative Commons [recommends software-specific licenses for code](https://creativecommons.org/faq/#can-i-apply-a-creative-commons-license-to-software);
+CC BY-NC 4.0 is used here to express the project's chosen noncommercial terms.

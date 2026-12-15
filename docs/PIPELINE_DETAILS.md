@@ -966,7 +966,7 @@ migration.
 | `recombination/legacy/utilities.py` | FASTA-like sequence parsing, repeat-pattern parsing, and chromosome-name normalization. | Library module |
 | `tools/column_eliminator.py` | Streaming utility that removes selected columns from a large CSV and verifies the result against the original. | `argparse` CLI |
 
-Synthetic CENP-B tests are included in `tests/test_cenp_b_analysis.py` and `tests/test_cenp_b_plots.py`. No package metadata, dependency lockfile, citation metadata file, or license file is currently included.
+Synthetic CENP-B tests are included in `tests/test_cenp_b_analysis.py` and `tests/test_cenp_b_plots.py`. No package metadata, dependency lockfile, or citation metadata file is currently included. Licensing and original-author attribution are provided in [LICENSE](../LICENSE) and [NOTICE](../NOTICE).
 
 Run the complete synthetic suite from the repository root:
 
