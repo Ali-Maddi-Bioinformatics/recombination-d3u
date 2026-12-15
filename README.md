@@ -663,13 +663,29 @@ the scientific adapter and is excluded from recipe identity, so these display
 changes preserve existing whole-stage cache keys and partial checkpoints.
 
 The legacy `start()+1`, `end()+1` coordinates, lowercase Core/Sequence values,
-`chr1` -> `chr01` table labels, browser URLs and pandas coordinate sorts are
+`chr1` -> `chr01` table labels and pandas coordinate sorts are
 intentionally preserved. End_Locus is **not** a conventional inclusive endpoint.
+Current D3U browser links use UCSC with the selected human assembly (`db=hs1`
+or `db=hg38`) and UCSC chromosome spelling (`chr1`, not `chr01`). The displayed
+region is Start_Locus through End_Locus minus one (1-based inclusive), matching
+the exact six-base D3U. The table retains its legacy End_Locus; link repair does
+not alter coordinates, counts, statistics or figure data. Unknown assemblies or
+nonhuman references have blank links rather than a misleading human link.
+The preserved pre-pipeline legacy implementation remains a regression oracle;
+its old hard-coded Ensembl links are not used by the unified D3U pipeline.
 The eight retained columns are Core, Repeat, STR, Sequence, Start_Locus, End_Locus,
 Chromosome_Name and Link_to_Location. Migrated distance/colony column definitions,
 assignments and colony calls are commented in `analysis/d3u_pipeline.py`; their
 full original implementation stays in `legacy/colonies.py` for the M5 discussion.
 The unified D3U path does not execute colony analysis or produce colony tables.
+
+After updating code for the browser-link correction, rerun
+`python main.py run <run-id>` without deleting the workspace. Existing valid
+downloaded/prepared references are reused. Scientific method fingerprints and
+the explicit link-assembly setting invalidate old D3U checkpoints automatically;
+dependent stages may rebuild or reuse content-identical units. Corrected CSV
+bytes/hashes and provenance change, but scientific values should not. Existing
+archives remain snapshots; create a new Export after the run completes.
 
 S05 builds per-chromosome individual and orientation-paired maps, integrated maps
 and raw count summaries. A selected single orientation does not trigger a scan

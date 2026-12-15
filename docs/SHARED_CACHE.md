@@ -238,6 +238,21 @@ restart recovery still checks saved artifacts and partial-file offsets.
 
 ## Inspection, retention and acceptance
 
+### D3U browser-link correction
+
+The Ensembl-to-UCSC D3U link correction does not require deleting the workspace
+or cached reference genome. S04/S05 identities include the adapter fingerprint
+and selected browser assembly. Re-running the same Run automatically creates
+corrected D3U table artifacts, while valid S01-S03 reference assets remain
+reusable. Downstream stage identities can change because CSV hashes change;
+scientific counts, coordinates, statistical values and figure data are not
+changed by the URL repair. Content-identical downstream units can still be
+reused. The old cached objects remain retained under the normal no-eviction
+policy, so corrected tables may require additional disk space. Old archives are
+not edited; make a fresh Export from the completed corrected Run.
+
+### Inspect and test reuse
+
 ```bash
 python main.py cache status
 python main.py init --demo

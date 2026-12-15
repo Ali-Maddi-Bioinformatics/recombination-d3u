@@ -6,6 +6,50 @@ For source locations, package imports and executable commands, see
 
 ## Current release status: integrated pipeline accepted (2026-12-12)
 
+### D3U browser-link repair (2026-12-15)
+
+The owner reported that D3U Link_to_Location values still used the legacy
+hard-coded Ensembl endpoint, which does not identify hs1. Correct the unified
+S04 scanner and spawn-worker path to use UCSC hgTracks with db=hs1/hg38 from
+the selected human assembly. Normalize browser chr01 to chr1, retain existing
+table labels and all legacy Start_Locus/End_Locus column values. Browser URLs
+use start()+1 through end(), i.e. Start_Locus through End_Locus minus one,
+because UCSC position notation is 1-based inclusive. The initial repair copied
+the legacy end()+1 into the URL; the owner's coordinate review identified and
+corrected this extra-base display error. Version the link policy accordingly.
+Leave unknown or
+nonhuman reference links blank instead of inventing a human assembly. CENP-B
+already uses assembly-aware UCSC links and remains unchanged. Preserve the
+archival legacy scanner as the old scientific regression oracle; only its
+obsolete link cells are excluded from equality checks.
+
+Include browser assembly/policy in D3U recipes. The changed adapter fingerprint
+invalidates old S04/S05 artifacts, and ordinary dependency traversal handles
+downstream rebuild/reuse without cache deletion. Valid downloaded and prepared
+reference assets remain reusable. Do not edit cached payloads in place, delete
+owner workspace data, download references or run real-genome searches for this
+repair. Use tiny old/new comparisons to check every D3U column except the
+intentionally changed link, identical downstream numeric tables/image bytes,
+assembly-specific spawn output and automatic recovery from old shared units.
+Changed CSV hashes and report/provenance identities are expected transport
+effects, not scientific changes. Existing exports remain unchanged snapshots.
+The owner subsequently approved the UCSC link repair, inclusive-end correction,
+tests and related documentation, and authorized committing these changes.
+
+Small-fixture verification: five new link tests and nine existing D3U tests
+pass. The old/new comparison checks every delivered D3U column except the
+intentionally changed URL, and byte-identical Poisson/BH tables, Circos PNG/JPG
+and CENP-B tables/images. Shared-unit migration reuses S01-S03 without invoking
+download, and spawn workers honor hg38 rather than the scanner's hs1 default.
+The additional parallel/bin suite ran 27 tests: 26 passed and one existing
+sequential-to-parallel resume test hit a filesystem PermissionError. That test
+passed when rerun alone; the transient filesystem cause is not established.
+No real reference was downloaded, no owner Run was executed, and no workspace
+or cached source data was deleted. Full-genome acceptance remains user-run.
+After the inclusive-end URL correction, all 14 link/D3U tests passed again,
+including first-base and chromosome-end matches, unchanged legacy table bounds,
+old/new downstream byte parity, shared-cache migration and assembly-aware spawn.
+
 All S00-S11 handlers and the current M1-M9 implementation are complete. The owner
 reported running the current pipeline on real data, with apparently correct
 results and no observed problem, and requested closure of documentation status.

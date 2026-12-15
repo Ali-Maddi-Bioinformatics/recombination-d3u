@@ -14,6 +14,7 @@ from recombination.core.artifact_refs import location_for, resolve_location
 from recombination.config.run_config import validate_motifs
 from recombination.reference.reference_io import fasta_parts
 from recombination.reference.reference_preparation import parent_manifest, json_unit
+from recombination.reference.reference_sources import canonical_assembly, is_human
 # from recombination.legacy.colonies import calculate_colonies
 
 CONTRACT = "legacy-d3u-v1-no-colony"
@@ -26,7 +27,24 @@ COLUMNS = ["Core", "Repeat", "STR", "Sequence", "Start_Locus", "End_Locus",
 def settings(config):
     # Motif order affects legacy row construction; retain it in the identity.
     return {"motifs": validate_motifs(config["motifs"]), "contract": CONTRACT,
+            "link_assembly": link_assembly(config), "browser_links": "ucsc-inclusive-match-v2",
             "implementation": method_fingerprint_for_adapter()}
+
+
+def link_assembly(config):
+    reference = config["reference"]
+    assembly = canonical_assembly(reference["assembly"])
+    return assembly if is_human(reference["species"]) and assembly in {"hs1", "hg38"} else ""
+
+
+def browser_prefix(chromosome, assembly):
+    assembly = canonical_assembly(assembly)
+    if assembly not in {"hs1", "hg38"}:
+        return ""
+    name = chromosome.split("_")[0]
+    suffix = name[3:]
+    name = "chr" + (str(int(suffix)) if suffix.isdigit() else suffix)
+    return "https://genome.ucsc.edu/cgi-bin/hgTracks?db=%s&position=%s:" % (assembly, name)
 
 
 def method_fingerprint_for_adapter():
@@ -59,22 +77,22 @@ def pattern_matches(sequence, core, chromosome, motif, progress, activity_scope)
             progress(reason, count, None, "matches", True)
 
 
-def scan_sequence(sequence, chromosome, motifs, progress=None, activity_scope=None):
+def scan_sequence(sequence, chromosome, motifs, progress=None, activity_scope=None, *, assembly="hs1"):
     """One chromosome, same per-pattern regex and pandas sort as colonies.py."""
     import pandas as pd
     rows = []
+    prefix = browser_prefix(chromosome, assembly)
     for motif in validate_motifs(motifs):
         core, repeat = motif[1:3], 3
         for match in pattern_matches(sequence, core, chromosome, motif, progress, activity_scope):
-            chromosome_number = chromosome.split("_")[0].split("chr")[1]
             rows.append({
                 "Core": match.group(0)[:len(core)], "Repeat": repeat, "STR": motif,
                 "Sequence": match.group(0), "Start_Locus": match.start() + 1,
                 "End_Locus": match.end() + 1,
                 "Chromosome_Name": standard_name(chromosome.split("_")[0]),
                 "Link_to_Location":
-                    "https://asia.ensembl.org/Homo_sapiens/Location/View?r=%s:%d-%d;db=core" %
-                    (chromosome_number, match.start() + 1, match.end() + 1),
+                    # UCSC position is 1-based inclusive; the legacy table End stays end()+1.
+                    ("%s%d-%d" % (prefix, match.start() + 1, match.end())) if prefix else "",
                 # "Distance_from_previous": "",
                 # "Distance_to_next": "",
                 # "Colony_Index": "",
@@ -140,7 +158,7 @@ def extract(context, config):
             with context.runner.progress_lifecycle.scope():
                 sequence = read_sequence(context, path, record)
             frame = scan_sequence(sequence, name, motifs, context.progress,
-                                  activity_scope=context.runner.progress_lifecycle.scope)
+                                  activity_scope=context.runner.progress_lifecycle.scope, assembly=link_assembly(config))
             context.progress("Writing and validating D3U occurrences for " + name, force=True)
             filename = name + ".csv"
             frame.to_csv(folder / filename, index=False)

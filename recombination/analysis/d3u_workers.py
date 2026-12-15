@@ -67,7 +67,8 @@ def run_chromosome(job, emit, cancelled):
             with runner.progress_lifecycle.scope():
                 sequence = d3u.read_sequence(context, source, record)
             frame = d3u.scan_sequence(sequence, name, motifs, context.progress,
-                                      activity_scope=runner.progress_lifecycle.scope)
+                                      activity_scope=runner.progress_lifecycle.scope,
+                                      assembly=d3u.link_assembly(runner.stored))
             context.progress("Writing and validating D3U occurrences for " + name, force=True)
             frame.to_csv(folder / (name + ".csv"), index=False)
             return [name + ".csv"]

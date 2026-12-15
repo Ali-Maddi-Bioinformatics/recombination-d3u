@@ -61,7 +61,8 @@ class D3UTests(unittest.TestCase):
         self.assertEqual(frame["End_Locus"].tolist(), [7, 8, 16])
         self.assertEqual(frame["Core"].tolist(), ["AT", "TA", "ac"])
         self.assertEqual(frame["Chromosome_Name"].tolist(), ["chr01"] * 3)
-        self.assertIn("r=1:1-7", frame.iloc[0]["Link_to_Location"])
+        self.assertEqual(frame.iloc[0]["Link_to_Location"],
+                         "https://genome.ucsc.edu/cgi-bin/hgTracks?db=hs1&position=chr1:1-6")
         self.assertEqual(list(frame.columns), d3u.COLUMNS)
         self.assertTrue(d3u.scan_sequence("NNNNNN", "chrM", rc.MOTIFS).empty)
 
@@ -104,13 +105,15 @@ class D3UTests(unittest.TestCase):
             new = next(item for item in exports if resolve_location(item["location"], path.parent).name == old.name)
             actual = pd.read_csv(resolve_location(new["location"], path.parent))
             expected = pd.read_csv(old)[d3u.COLUMNS]
-            pd.testing.assert_frame_equal(actual, expected)
+            # Only browser links intentionally differ from the preserved legacy oracle.
+            pd.testing.assert_frame_equal(actual.drop(columns="Link_to_Location"), expected.drop(columns="Link_to_Location"))
         old_maps = list((legacy_root / "STRs_Map").glob("*.csv"))
         for old in old_maps:
             name = old.stem.split("_")[0]
             new = next(item for item in exports if item["family"] == "occurrences" and item["chromosome"] == name)
-            pd.testing.assert_frame_equal(pd.read_csv(resolve_location(new["location"], path.parent)),
-                                          pd.read_csv(old)[d3u.COLUMNS])
+            pd.testing.assert_frame_equal(
+                pd.read_csv(resolve_location(new["location"], path.parent)).drop(columns="Link_to_Location"),
+                pd.read_csv(old)[d3u.COLUMNS].drop(columns="Link_to_Location"))
         self.assertEqual(len([item for item in exports if item["family"] == "occurrences"]), 3)
         self.assertTrue(all("Colony" not in column and "Distance" not in column for column in d3u.COLUMNS))
 
